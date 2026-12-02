@@ -46,6 +46,8 @@ struct ReceiverConfiguration {
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
     var tailingAddress: String?
+    /// 雅迪仪表（实验）：控制 TCP 8888、图像 UDP 8889。
+    var yadeaAddress: String?
     var zxmotoAddress: String?
     var zxmotoPort: UInt16 = 11111
     var tailingPhoneInfo: TailingPhoneInfo?
@@ -208,6 +210,14 @@ struct ReceiverConfiguration {
                   !tailingAddress.hasPrefix("127."), !tailingAddress.hasPrefix("0."),
                   UInt32(bigEndian: target.s_addr) < 0xe0000000 else {
                 throw ConfigurationError(CWL("请输入有效的台铃仪表 IPv4 地址，与本机 IP 不同。"))
+            }
+        }
+        if let yadeaAddress, !yadeaAddress.isEmpty {
+            var target = in_addr()
+            guard inet_pton(AF_INET, yadeaAddress, &target) == 1, yadeaAddress != address,
+                  !yadeaAddress.hasPrefix("127."), !yadeaAddress.hasPrefix("0."),
+                  !yadeaAddress.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000 else {
+                throw ConfigurationError(CWL("请输入有效的雅迪仪表 IPv4 地址，与本机 IP 不同。"))
             }
         }
         if let zxmotoAddress, !zxmotoAddress.isEmpty {

@@ -1,0 +1,69 @@
+name: Build unsigned IPA
+
+# Public unsigned build. No Apple signing material or MFi accessory identity
+# is included: the app compiles, but a real CarPlay session needs an identity
+# staged in App/BundledIdentity/ (never commit it) or imported on device.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "android/**"
+      - "Tools/*.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: com.hanlinzhou.SameDeviceCarPlayPoC
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          python3 --version
+
+      - name: Generate Xcode project
+        run: python3 Tools/generate_project.py
+
+      - name: Build (unsigned, arm64)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build/source \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=NO \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            build | tee build/xcodebuild.log
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP"
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry CarWithin-unsigned.ipa Payload
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/$(basename "$APP")/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/$(basename "$APP")/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "Payload/$(basename "$APP")/Info.plist"
+          ls -lh CarWithin-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-unsigned
+          path: out/CarWithin-unsigned.ipa
+          if-no-files-found: error

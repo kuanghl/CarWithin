@@ -71,6 +71,8 @@ final class NativeReceiver {
     var onTailingState: ((String) -> Void)?
     private let zxmoto = ZxMotoOutput()
     var onZxMotoState: ((String) -> Void)?
+    private let yadea = YadeaOutput()
+    var onYadeaState: ((String) -> Void)?
     private lazy var carLink = CarLinkRelay(queue: queue)
     var onCarLifeState: ((String) -> Void)?
     var onCarLinkState: ((String) -> Void)?
@@ -204,6 +206,12 @@ final class NativeReceiver {
                     model: "iPhone", systemVersion: ProcessInfo.processInfo.operatingSystemVersionString,
                     width: configuration.width, height: configuration.height, rotation: 1)
                 self.tailing.start(localAddress: configuration.address, targetAddress: target, phone: phone)
+            }
+            if let target = configuration.yadeaAddress, !target.isEmpty {
+                self.yadea.onLog = { [weak self] in self?.log($0) }
+                self.yadea.onState = { [weak self] in self?.onYadeaState?($0) }
+                self.yadea.onKeyframeRequest = { [weak self] in self?.requestKeyFrame(reason: CWL("雅迪解码恢复")) }
+                self.yadea.start(localAddress: configuration.address, targetAddress: target)
             }
             if let target = configuration.zxmotoAddress, !target.isEmpty {
                 self.zxmoto.start(localAddress: configuration.address, targetAddress: target,
@@ -423,6 +431,7 @@ final class NativeReceiver {
         cfmoto5.stop()
         cfmoto62.stop()
         tailing.stop()
+        yadea.stop()
         zxmoto.stop()
         carLink.stop()
         #if DEBUG
@@ -531,6 +540,7 @@ final class NativeReceiver {
                         output.append(data, codec: codec, keyframe: keyframe)
                     }
                     if configuration.tailingAddress != nil { self.tailing.append(data, codec: codec) }
+                    if configuration.yadeaAddress != nil { self.yadea.append(data, codec: codec) }
                     if configuration.zxmotoAddress != nil { self.zxmoto.append(data, codec: codec, keyframe: keyframe) }
                     if configuration.carLifeEnabled { self.carLife.append(data, codec: codec) }
                     if configuration.carLinkRelayAddress != nil { self.carLink.append(data, codec: codec) }
