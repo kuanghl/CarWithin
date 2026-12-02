@@ -3500,7 +3500,7 @@ extension ReceiverViewController {
             ]
             var sections: [SettingsSection] = []
             if !current.isEmpty { sections.append(SettingsSection(current)) }
-            sections.append(SettingsSection(footer: editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。这里填写的名称和密码会随本机 CarPlay 请求发给 iOS，必须与 iPhone 当前连接的 Wi-Fi 完全一致；否则 iOS 可能切换网络并断开。"), fields))
+            sections.append(SettingsSection(footer: editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。这里填写的名称、密码和信道会随本机 CarPlay 请求发给 iOS，必须与 iPhone 当前连接的 Wi-Fi 一致；信道可填路由器实际信道（例如 Windows 下 netsh wlan show interfaces 查看）。否则 iOS 可能切换网络或无法回连。"), fields))
             if editable, passwordStatus.text?.isEmpty == false { sections.append(SettingsSection([.note(passwordStatus)])) }
             return sections
         }

@@ -135,7 +135,7 @@ final class SameDeviceProbe {
                     onLog?(CWL("CarPlay 可用传输 {1}：{2}", [String(describing: group.id), String(describing: value)]))
                 }
             }
-            if controlConnected || (!expectsLocalControl && requested) { return }
+            if requested { return }
             try requestSession(configuration)
             if !requested && expectsLocalControl {
                 let run = generation
@@ -149,7 +149,7 @@ final class SameDeviceProbe {
             }
             requested = true
             stage(expectsLocalControl
-                ? CWL("已请求在 {1}:{2} 启动 CarPlay（Wi-Fi 预设：{3}），会话正在等待 TCP 连接", [String(describing: configuration.address), String(describing: configuration.port), String(describing: configuration.ssid)])
+                ? CWL("已请求在 {1}:{2} 启动 CarPlay（Wi-Fi 预设：{3}，信道 {4}），会话正在等待 TCP 连接", [String(describing: configuration.address), String(describing: configuration.port), String(describing: configuration.ssid), String(describing: configuration.wifiChannel)])
                 : CWL("已向 {1}（{2}:{3}）请求 CarPlay。请保持此 App 运行并查看 iPad 画面。", [String(describing: configuration.name), String(describing: configuration.address), String(describing: configuration.port)]))
         default: onLog?(String(format: CWL("未处理的配件消息 0x%04X"), message.id))
         }
