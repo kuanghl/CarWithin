@@ -2207,7 +2207,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             : local ? CWL("无需外接盒子，直接在这台 iPhone 上启动并显示 CarPlay。") : CWL("接收另一台 iPhone 的导航、音乐和触控画面。")
         connectionHelp.text = remote
             ? CWL("让 iPhone 和 iPad 连接同一个 Wi-Fi。")
-            : local ? CWL("先在系统设置连接 Wi-Fi，再在 CarWithin 选择对应预设。")
+            : local ? CWL("先在系统设置连接 Wi-Fi，再在 CarWithin 选择与当前网络同名的预设。")
             : CWL("先启动此接收屏，再从另一台 iPhone 发起连接。")
         refreshNetworkSummary()
         refreshVideoOutputSummary()
@@ -3500,7 +3500,7 @@ extension ReceiverViewController {
             ]
             var sections: [SettingsSection] = []
             if !current.isEmpty { sections.append(SettingsSection(current)) }
-            sections.append(SettingsSection(footer: editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。"), fields))
+            sections.append(SettingsSection(footer: editingLockedFooter ?? CWL("返回自动保存。同名网络会更新原预设，兼容信道通常保持 36。这里填写的名称和密码会随本机 CarPlay 请求发给 iOS，必须与 iPhone 当前连接的 Wi-Fi 完全一致；否则 iOS 可能切换网络并断开。"), fields))
             if editable, passwordStatus.text?.isEmpty == false { sections.append(SettingsSection([.note(passwordStatus)])) }
             return sections
         }

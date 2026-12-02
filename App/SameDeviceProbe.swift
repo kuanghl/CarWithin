@@ -47,7 +47,7 @@ final class SameDeviceProbe {
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
                 guard let self, self.active, self.generation == run, self.expectsLocalControl, !self.controlConnected else { return }
-                self.finish(CWL("未收到 CarPlay 控制连接，请检查 Wi-Fi 名称和密码后重试。兼容信道通常可保持默认值。"))
+                self.finish(CWL("未收到 CarPlay 控制连接（请求的 Wi-Fi 预设：{1}）。请确认该预设与 iPhone 当前连接的 Wi-Fi 完全一致；iOS 会按预设切换网络。", [String(describing: configuration.ssid)]))
             }
         } catch { finish(CWL("本机传输失败：{1}", [String(describing: error.localizedDescription)])) }
     }
@@ -149,7 +149,7 @@ final class SameDeviceProbe {
             }
             requested = true
             stage(expectsLocalControl
-                ? CWL("已请求在 {1}:{2} 启动 CarPlay，会话正在等待 TCP 连接", [String(describing: configuration.address), String(describing: configuration.port)])
+                ? CWL("已请求在 {1}:{2} 启动 CarPlay（Wi-Fi 预设：{3}），会话正在等待 TCP 连接", [String(describing: configuration.address), String(describing: configuration.port), String(describing: configuration.ssid)])
                 : CWL("已向 {1}（{2}:{3}）请求 CarPlay。请保持此 App 运行并查看 iPad 画面。", [String(describing: configuration.name), String(describing: configuration.address), String(describing: configuration.port)]))
         default: onLog?(String(format: CWL("未处理的配件消息 0x%04X"), message.id))
         }
