@@ -62,7 +62,7 @@ jobs:
           ls -lh CarWithin-unsigned.ipa
 
       - name: Upload IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CarWithin-unsigned
           path: out/CarWithin-unsigned.ipa
