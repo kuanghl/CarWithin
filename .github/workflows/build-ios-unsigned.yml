@@ -14,8 +14,20 @@ on:
       - "Tools/*.sh"
   workflow_dispatch:
 
+# ---------------------------------------------------------------
+# NEW: concurrency control
+#   - Same branch: a new run cancels the still-running previous one.
+#   - Different branches: unaffected, they run independently.
+#   This is important here because a macOS build can hog a scarce
+#   hosted runner for up to 45 minutes; cancelling superseded runs
+#   frees the runner immediately for the fresh commit.
+# ---------------------------------------------------------------
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
