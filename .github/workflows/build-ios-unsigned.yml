@@ -1,8 +1,11 @@
 name: Build unsigned IPA
 
-# Public unsigned build. No Apple signing material or MFi accessory identity
-# is included: the app compiles, but a real CarPlay session needs an identity
-# staged in App/BundledIdentity/ (never commit it) or imported on device.
+# Public unsigned build. By default no Apple signing material or MFi
+# accessory identity is included: the app compiles, but a real CarPlay
+# session needs an identity. Run the workflow manually with
+# identity_ipa_url pointing at a public IPA that contains
+# certificate.p7b / leaf.cer / private.x963 to stage it for this build.
+# Never commit those files to the repository.
 
 on:
   push:
@@ -13,6 +16,11 @@ on:
       - "android/**"
       - "Tools/*.sh"
   workflow_dispatch:
+    inputs:
+      identity_ipa_url:
+        description: "可选：包含 certificate.p7b / leaf.cer / private.x963 的公开 IPA 地址（用于 CarPlay 身份）"
+        required: false
+        default: ""
 
 # ---------------------------------------------------------------
 # NEW: concurrency control
@@ -40,6 +48,27 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Stage MFi identity (optional)
+        env:
+          IDENTITY_IPA_URL: ${{ github.event.inputs.identity_ipa_url }}
+        run: |
+          set -euo pipefail
+          if [ -z "$IDENTITY_IPA_URL" ]; then
+            echo "未提供 identity_ipa_url，构建出的 IPA 不含 CarPlay 身份。"
+            exit 0
+          fi
+          curl -fsSL "$IDENTITY_IPA_URL" -o /tmp/identity.ipa
+          rm -rf /tmp/identity && mkdir -p /tmp/identity
+          unzip -q /tmp/identity.ipa -d /tmp/identity
+          APP=$(find /tmp/identity/Payload -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP"
+          mkdir -p App/BundledIdentity
+          for f in certificate.p7b leaf.cer private.x963; do
+            test -s "$APP/$f"
+            cp "$APP/$f" "App/BundledIdentity/$f"
+          done
+          ls -l App/BundledIdentity
 
       - name: Show toolchain
         run: |
