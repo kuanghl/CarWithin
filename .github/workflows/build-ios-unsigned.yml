@@ -18,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       identity_ipa_url:
-        description: "可选：包含 certificate.p7b / leaf.cer / private.x963 的公开 IPA 地址（用于 CarPlay 身份）"
+        description: "可选：包含 certificate.p7b / leaf.cer / private.x963 的公开 IPA 地址（留空使用官方 1.0.8）"
         required: false
-        default: ""
+        default: "https://github.com/xmz28/CarWithin/releases/download/v1.0.8/CarWithin-1.0.8-unsigned.ipa"
 
 # ---------------------------------------------------------------
 # NEW: concurrency control
@@ -51,7 +51,7 @@ jobs:
 
       - name: Stage MFi identity (optional)
         env:
-          IDENTITY_IPA_URL: ${{ github.event.inputs.identity_ipa_url }}
+          IDENTITY_IPA_URL: ${{ github.event.inputs.identity_ipa_url || 'https://github.com/xmz28/CarWithin/releases/download/v1.0.8/CarWithin-1.0.8-unsigned.ipa' }}
         run: |
           set -euo pipefail
           if [ -z "$IDENTITY_IPA_URL" ]; then
