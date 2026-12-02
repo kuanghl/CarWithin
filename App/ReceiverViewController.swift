@@ -751,7 +751,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         stack.addArrangedSubview(tailingCard)
 
         configureConnectionCard(yadeaCard, title: CWL("雅迪仪表连接"), symbol: "scooter", color: .systemOrange,
-            instructions: CWL("车辆上电后让 iPhone 加入仪表 Wi-Fi（YD…ICM），在「Wi-Fi 与网络」填写该网络信息，再启动 CarPlay。请先退出雅迪智行的投屏导航。画面尺寸以仪表握手上报为准，5 寸约 800×480、6 寸约 1024×600。"),
+            instructions: CWL("车辆上电后让 iPhone 加入仪表 Wi-Fi（YD…ICM），在「Wi-Fi 与网络」填写该网络信息，再启动 CarPlay。请先退出雅迪智行的投屏导航。雅迪热点通常是 2.4GHz，兼容信道请填 6/11/1；默认 36 是 5GHz，可能导致 iOS 不回连。画面尺寸以仪表握手上报为准，5 寸约 800×480、6 寸约 1024×600。"),
             status: yadeaCardStatus)
         let yadeaSettings = UIButton(type: .system)
         yadeaSettings.configuration = .tinted()
@@ -3582,7 +3582,7 @@ extension ReceiverViewController {
             case .tailing: return tailingOutputSections()
             case .yadea5, .yadea6, .yadea7:
                 return [
-                    SettingsSection(CWL("雅迪仪表（实验）"), footer: CWL("车辆上电后让 iPhone 加入仪表 Wi-Fi，在「Wi-Fi 与网络」填写该网络信息，再启动 CarPlay。请先退出雅迪智行的投屏导航。画面尺寸以仪表握手上报为准，5 寸约 800×480、6 寸约 1024×600。"), [
+                    SettingsSection(CWL("雅迪仪表（实验）"), footer: CWL("车辆上电后让 iPhone 加入仪表 Wi-Fi，在「Wi-Fi 与网络」填写该网络信息，再启动 CarPlay。雅迪热点通常是 2.4GHz，兼容信道请填 6/11/1；默认 36 是 5GHz，可能导致 iOS 不回连。请先退出雅迪智行的投屏导航。画面尺寸以仪表握手上报为准，5 寸约 800×480、6 寸约 1024×600。"), [
                         .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
                         .action(CWL("上传仪表壁纸"), icon: ("photo", .systemBlue)) { [unowned self] in
                             let address = (self.yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
