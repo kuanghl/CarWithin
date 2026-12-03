@@ -1,189 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from HyperCar YadeaTransport.kt (https://github.com/fw867/hypercar and
+// https://github.com/ghhccghk/hypercar, GPL-3.0).
 import Foundation
 
-/// TCP control (8888) + UDP image (8889) session with a Yadea meter.
-/// Session order mirrors the legacy client: connect with retries, heartbeat,
-/// START → await 0x20 canvas, then send JPEG slices over UDP while pulsing
-/// heartbeats, and END → await 0x23 on stop.
+/// Single-session TCP 8888 (control) + UDP 8889 (JPEG datagrams) client for Yadea dashboards.
+/// `close()` may be called from any thread to interrupt blocking handshakes or teardown promptly.
 final class YadeaConnection: @unchecked Sendable {
-    struct Settings {
-        var targetIP: String
-        var controlPort: UInt16 = 8888
-        var imagePort: UInt16 = 8889
-        var connectRetries = 16
-        var connectRetryDelay: TimeInterval = 0.25
-        var connectTimeout: TimeInterval = 0.7
-        var responseTimeout: TimeInterval = 8
-        var stopResponseTimeout: TimeInterval = 5
-        var heartbeatInterval: TimeInterval = 1.0
-        var frameInterval: TimeInterval = 0.1 // 10 FPS for live sources
-    }
-
-    private let settings: Settings
-    private let localIP: String
+    private let lock = NSLock()
+    private var tcp: TailingSocket?
+    private var udp: NinebotUDPSocket?
+    private var connected = false
+    private var closed = false
+    private var stopDeadlineArmed = false
+    private let reader = YadeaProtocol.ReplyReader()
+    private var lastHeartbeat: TimeInterval = 0
+    private var nextSequence: UInt32 = 1
     private let log: (String) -> Void
-    private let writeLock = NSLock()
-    private var control: TailingSocket?
-    private var imageSocket: NinebotUDPSocket?
-    private var parser = YadeaProtocol.Parser()
-    private var sessionUptime: TimeInterval = 0
 
-    init(localIP: String, targetIP: String, log: @escaping (String) -> Void) {
-        self.localIP = localIP
-        self.settings = Settings(targetIP: targetIP)
+    private static let heartbeatInterval: TimeInterval = 1.0
+
+    init(log: @escaping (String) -> Void) {
         self.log = log
     }
 
-    /// Connects the control channel and negotiates the canvas. Throws on failure.
-    func start() throws -> YadeaProtocol.DisplayConfig {
-        let control = try connectWithRetry()
-        self.control = control
-        sessionUptime = ProcessInfo.processInfo.systemUptime
-        log(CWL("雅迪：控制通道已连接 {1}:{2}，图像通道 {1}:{3}",
-               [settings.targetIP, String(settings.controlPort), String(settings.imagePort)]))
+    deinit { close() }
 
-        try write(YadeaProtocol.frame(command: YadeaProtocol.cmdHeartbeat,
-                                      payload: YadeaProtocol.heartbeatPayload()))
-        try write(YadeaProtocol.frame(command: YadeaProtocol.cmdStartRequest,
-                                      payload: YadeaProtocol.mirrorStartPayload()))
-
-        let config = try awaitResponse(YadeaProtocol.cmdStartResponse,
-                                       timeout: settings.responseTimeout) { data in
-            YadeaProtocol.parseDisplayConfig(data)
-        }
-        log(CWL("雅迪：仪表画布 {1}×{2} · 格式 0x{3} · 能力 0x{4} · 上报 {5} FPS",
-               [String(config.width), String(config.height),
-                String(config.imageFormat, radix: 16), String(config.capabilities, radix: 16),
-                String(config.maxFPS)]))
-
-        let imageSocket = try NinebotUDPSocket(localIP: localIP, localPort: 0,
-                                               remoteIP: settings.targetIP, remotePort: settings.imagePort)
-        self.imageSocket = imageSocket
-        return config
-    }
-
-    /// Sends one whole JPEG frame split into UDP chunks (CMD 0x12 datagrams).
-    func send(imageJPEG: Data, sequence: UInt32) throws {
-        guard let imageSocket else { throw YadeaError.notStarted }
-        guard !imageJPEG.isEmpty else { return }
-        let crc = YadeaProtocol.crc16Modbus(imageJPEG)
-        let stamp = UInt32(truncatingIfNeeded: UInt64((ProcessInfo.processInfo.systemUptime - sessionUptime) * 1000))
-        var offset = 0
-        writeLock.lock()
-        defer { writeLock.unlock() }
-        while offset < imageJPEG.count {
-            let count = min(YadeaProtocol.packetSize, imageJPEG.count - offset)
-            var payload = YadeaProtocol.imageChunkPayload(imageCRC: crc, chunkBytes: count,
-                                                          sequence: sequence, totalBytes: imageJPEG.count,
-                                                          offset: offset, timestampMilliseconds: stamp)
-            payload.append(contentsOf: imageJPEG.subdata(in: offset..<(offset + count)))
-            let frame = YadeaProtocol.frame(command: YadeaProtocol.cmdDataRequest, payload: payload)
-            try imageSocket.send(frame)
-            offset += count
-        }
-    }
-
-    /// Sends a heartbeat at most once per second; returns true when one went out.
-    @discardableResult
-    func sendHeartbeatIfNeeded(date: Date = Date()) throws -> Bool {
-        writeLock.lock()
-        defer { writeLock.unlock() }
-        return try sendHeartbeatIfNeededLocked(date: date)
-    }
-
-    private func sendHeartbeatIfNeededLocked(date: Date) throws -> Bool {
-        // The frame loop keeps its own pacing; this helper only enforces spacing.
-        try write(YadeaProtocol.frame(command: YadeaProtocol.cmdHeartbeat,
-                                      payload: YadeaProtocol.heartbeatPayload(date: date)))
-        return true
-    }
-
-    /// Sends END and waits (best effort) for the meter's 0x23 confirmation.
-    func stop() {
-        writeLock.lock()
-        let control = self.control
-        self.control = nil
-        writeLock.unlock()
-
-        if let control {
-            do {
-                try write(YadeaProtocol.frame(command: YadeaProtocol.cmdEndRequest,
-                                              payload: YadeaProtocol.endPayload), on: control)
-                _ = try? awaitResponse(YadeaProtocol.cmdEndResponse,
-                                       timeout: settings.stopResponseTimeout, on: control) { $0 }
-            } catch {
-                log(CWL("雅迪：结束帧发送失败：{1}", [error.localizedDescription]))
-            }
-            control.close()
-        }
-        imageSocket?.close()
-        imageSocket = nil
-    }
-
-    // MARK: - Internals
-
-    private func connectWithRetry() throws -> TailingSocket {
-        for attempt in 1...max(1, settings.connectRetries) {
+    /// Lightweight reachability check for opt-in foreground auto-start.
+    static func probe(local: String, target: String, tcpPort: UInt16 = YadeaProtocol.controlPort,
+                      timeout: TimeInterval = 0.5) -> Bool {
+        do {
             let socket = try TailingSocket.create()
-            do {
-                try socket.connect(localIP: localIP, remoteIP: settings.targetIP,
-                                   port: settings.controlPort, timeout: settings.connectTimeout)
-                return socket
-            } catch {
-                socket.close()
-                guard attempt < settings.connectRetries else { throw error }
-                log(CWL("雅迪：仪表 {1} 尚未监听，第 {2}/{3} 次连接失败，稍后重试",
-                       [settings.targetIP, String(attempt), String(settings.connectRetries)]))
-                Thread.sleep(forTimeInterval: settings.connectRetryDelay)
-            }
+            defer { socket.close() }
+            try socket.connect(localIP: local, remoteIP: target, port: tcpPort, timeout: timeout)
+            return true
+        } catch {
+            return false
         }
-        throw YadeaError.connectFailed
     }
 
-    /// Blocking response wait on the control channel; `map` builds the result
-    /// from the first frame with the expected command. NRC and heartbeat
-    /// frames are consumed along the way.
-    private func awaitResponse<Result>(_ command: UInt8, timeout: TimeInterval,
-                                       on socket: TailingSocket? = nil,
-                                       map: (Data) throws -> Result) throws -> Result {
-        guard let socket = socket ?? control else { throw YadeaError.notStarted }
-        let deadline = Date().addingTimeInterval(timeout)
-        while true {
-            let remaining = deadline.timeIntervalSinceNow
-            guard remaining > 0 else { throw YadeaError.timeout(command: command) }
-            let chunk = (try? socket.readExactly(4096, timeout: min(remaining, 0.5))) ?? Data()
-            if !chunk.isEmpty {
-                parser.ingest(chunk)
-                for frame in parser.frames() {
-                    if frame.command == YadeaProtocol.cmdNegativeResponse {
-                        let nrc = frame.data.first.map { String($0, radix: 16) } ?? "??"
-                        throw YadeaError.negativeResponse(code: nrc)
-                    }
-                    if frame.command == command {
-                        return try map(frame.data)
-                    }
-                    log(CWL("雅迪：忽略响应 CMD=0x{1}", [String(frame.command, radix: 16)]))
+    func start(local: String, target: String,
+               tcpPort: UInt16 = YadeaProtocol.controlPort,
+               udpPort: UInt16 = YadeaProtocol.videoPort,
+               connectTimeout: TimeInterval = 3,
+               startTimeout: TimeInterval = 8) throws -> YadeaDisplay {
+        let tcpSocket = try TailingSocket.create()
+        let udpSocket: NinebotUDPSocket
+        do {
+            udpSocket = try NinebotUDPSocket(localIP: local, localPort: 0, remoteIP: target, remotePort: udpPort)
+        } catch {
+            tcpSocket.close()
+            throw error
+        }
+
+        lock.lock()
+        if closed || tcp != nil {
+            lock.unlock()
+            tcpSocket.close()
+            udpSocket.close()
+            throw TailingError.closed
+        }
+        tcp = tcpSocket
+        udp = udpSocket
+        lock.unlock()
+
+        do {
+            log("雅迪连接：\(local) → \(target)（TCP \(tcpPort) / UDP \(udpPort)）")
+            try tcpSocket.connect(localIP: local, remoteIP: target, port: tcpPort, timeout: connectTimeout)
+            tcpSocket.enableKeepAlive(idleSeconds: 5, intervalSeconds: 2, count: 3)
+            try tcpSocket.write(YadeaProtocol.startup(now: Date()), timeout: 3)
+            lastHeartbeat = ProcessInfo.processInfo.systemUptime
+            let payload = try awaitReply(tcpSocket, command: YadeaProtocol.startResponse,
+                                         timeout: startTimeout, minPayloadBytes: 8)
+            let display = payload.flatMap(YadeaProtocol.display(from:)) ?? .fallback
+            if display.negotiated {
+                let formatText = display.imageFormat.map { String(format: "0x%02X", $0) } ?? "-"
+                let capsText = display.capabilities.map { String(format: "0x%02X", $0) } ?? "-"
+                log("雅迪仪表已协商：\(display.width)×\(display.height) @ \(display.fps) FPS（format=\(formatText), caps=\(capsText)）")
+            } else {
+                log("雅迪仪表未返回有效画面参数，使用回退规格 \(display.width)×\(display.height) @ \(display.fps) FPS")
+            }
+            lock.withLock { connected = true }
+            return display
+        } catch {
+            close()
+            throw error
+        }
+    }
+
+    func sendJPEG(_ jpeg: Data, capturedAtMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws {
+        guard !jpeg.isEmpty else { return }
+        let udpSocket = try activeUDP()
+        let sequence = nextSequence
+        nextSequence &+= 1
+        if nextSequence == 0 { nextSequence = 1 }
+        try YadeaProtocol.forEachImageDatagram(jpeg: jpeg, sequence: sequence, capturedAtMs: capturedAtMs) { datagram in
+            try udpSocket.send(datagram)
+        }
+    }
+
+    /// Non-blocking poll of pending TCP replies (catching EOF / RST / NRC) plus 1 Hz heartbeats.
+    func checkHealth() throws {
+        let tcpSocket = try activeTCP()
+        do {
+            try drainReplies()
+            while let chunk = try tcpSocket.readNonBlocking(maxBytes: 4096) {
+                reader.append(chunk)
+                try drainReplies()
+            }
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastHeartbeat >= Self.heartbeatInterval {
+                try tcpSocket.write(YadeaProtocol.heartbeat(now: Date()), timeout: 2)
+                lastHeartbeat = now
+            }
+        } catch {
+            close()
+            throw error
+        }
+    }
+
+    /// Interrupts connecting sessions immediately, or arms a bounded stop deadline so a connected
+    /// session can finish sending NAV_END (0x13) cleanly without ever blocking teardown.
+    func requestStop(deadline: TimeInterval = 0.6) {
+        let shouldCloseImmediately: Bool = lock.withLock {
+            if closed { return false }
+            if !connected { return true }
+            if !stopDeadlineArmed {
+                stopDeadlineArmed = true
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + deadline) { [weak self] in
+                    self?.close()
                 }
             }
+            return false
+        }
+        if shouldCloseImmediately { close() }
+    }
+
+    /// Best-effort graceful NAV_END (0x13) handshake before closing sockets.
+    func finish(timeout: TimeInterval = 0.5) {
+        let tcpSocket: TailingSocket? = lock.withLock {
+            guard !closed, let tcp else { return nil }
+            if !stopDeadlineArmed {
+                stopDeadlineArmed = true
+                let limit = max(0.2, timeout + 0.25)
+                DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + limit) { [weak self] in
+                    self?.close()
+                }
+            }
+            return tcp
+        }
+        if let tcpSocket {
+            do {
+                try tcpSocket.write(YadeaProtocol.end(), timeout: min(0.3, timeout))
+                _ = try awaitReply(tcpSocket, command: YadeaProtocol.endResponse, timeout: timeout, minPayloadBytes: 0)
+            } catch {
+                // Best-effort teardown; peer may have disconnected already.
+            }
+        }
+        close()
+    }
+
+    func close() {
+        let (tcpSocket, udpSocket): (TailingSocket?, NinebotUDPSocket?) = lock.withLock {
+            guard !closed else { return (nil, nil) }
+            closed = true
+            connected = false
+            let t = tcp; let u = udp
+            tcp = nil; udp = nil
+            return (t, u)
+        }
+        tcpSocket?.close()
+        udpSocket?.close()
+    }
+
+    private func activeTCP() throws -> TailingSocket {
+        lock.lock(); defer { lock.unlock() }
+        guard !closed, let tcp else { throw TailingError.closed }
+        return tcp
+    }
+
+    private func activeUDP() throws -> NinebotUDPSocket {
+        lock.lock(); defer { lock.unlock() }
+        guard !closed, let udp else { throw TailingError.closed }
+        return udp
+    }
+
+    private func awaitReply(_ socket: TailingSocket, command: UInt8,
+                            timeout: TimeInterval, minPayloadBytes: Int) throws -> Data? {
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while true {
+            while let reply = try pollReply() {
+                if reply.command == command, reply.payload.count >= minPayloadBytes {
+                    return reply.payload
+                }
+            }
+            let remaining = deadline - ProcessInfo.processInfo.systemUptime
+            if remaining <= 0 { return nil }
+            do {
+                let chunk = try socket.readSome(maxBytes: 4096, timeout: remaining)
+                reader.append(chunk)
+            } catch TailingError.timeout {
+                return nil
+            }
         }
     }
 
-    private func write(_ data: Data, on socket: TailingSocket? = nil) throws {
-        guard let socket = socket ?? control else { throw YadeaError.notStarted }
-        try socket.write(data, timeout: 5)
+    private func drainReplies() throws {
+        while try pollReply() != nil {}
     }
-}
 
-enum YadeaError: LocalizedError {
-    case notStarted, connectFailed
-    case negativeResponse(code: String)
-    case timeout(command: UInt8)
-
-    var errorDescription: String? {
-        switch self {
-        case .notStarted: return CWL("雅迪会话尚未建立")
-        case .connectFailed: return CWL("雅迪控制通道连接失败")
-        case .negativeResponse(let code): return CWL("仪表否定响应 NRC=0x{1}", [code])
-        case .timeout(let command): return CWL("等待仪表响应 0x{1} 超时", [String(command, radix: 16)])
+    private func pollReply() throws -> YadeaProtocol.Reply? {
+        guard let reply = reader.poll() else { return nil }
+        if reply.command == YadeaProtocol.negativeResponse {
+            let code = reply.payload.first.map { String(format: "0x%02X", $0) } ?? "unknown"
+            throw TailingError.protocolFailure(CWL("雅迪仪表拒绝请求（NRC {1}）", [code]))
         }
+        return reply
     }
 }

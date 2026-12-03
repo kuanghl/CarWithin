@@ -47,8 +47,9 @@ struct ReceiverConfiguration {
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
     var tailingAddress: String?
-    /// 雅迪仪表（实验）：控制 TCP 8888、图像 UDP 8889。
     var yadeaAddress: String?
+    var yadeaControlPort: UInt16 = YadeaProtocol.controlPort
+    var yadeaVideoPort: UInt16 = YadeaProtocol.videoPort
     var zxmotoAddress: String?
     var zxmotoPort: UInt16 = 11111
     var tailingPhoneInfo: TailingPhoneInfo?
@@ -213,12 +214,19 @@ struct ReceiverConfiguration {
                 throw ConfigurationError(CWL("请输入有效的台铃仪表 IPv4 地址，与本机 IP 不同。"))
             }
         }
-        if let yadeaAddress, !yadeaAddress.isEmpty {
-            var target = in_addr()
-            guard inet_pton(AF_INET, yadeaAddress, &target) == 1, yadeaAddress != address,
-                  !yadeaAddress.hasPrefix("127."), !yadeaAddress.hasPrefix("0."),
-                  !yadeaAddress.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000 else {
-                throw ConfigurationError(CWL("请输入有效的雅迪仪表 IPv4 地址，与本机 IP 不同。"))
+        if let yadeaAddress {
+            let trimmed = yadeaAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                var target = in_addr()
+                guard inet_pton(AF_INET, trimmed, &target) == 1, trimmed != address,
+                      !trimmed.hasPrefix("127."), !trimmed.hasPrefix("0."),
+                      !trimmed.hasPrefix("169.254."), UInt32(bigEndian: target.s_addr) < 0xe0000000,
+                      !trimmed.hasSuffix(".0"), !trimmed.hasSuffix(".255") else {
+                    throw ConfigurationError(CWL("请输入有效的雅迪仪表 IPv4 地址，与本机 IP 不同。"))
+                }
+            }
+            guard yadeaControlPort > 0, yadeaVideoPort > 0 else {
+                throw ConfigurationError(CWL("请输入 1–65535 范围内的雅迪控制和画面端口。"))
             }
         }
         if let zxmotoAddress, !zxmotoAddress.isEmpty {

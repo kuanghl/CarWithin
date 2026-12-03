@@ -1,300 +1,544 @@
-import Foundation
+// SPDX-License-Identifier: GPL-3.0-or-later
+import CoreGraphics
 import CoreImage
-import ImageIO
+import CoreVideo
+import Foundation
 
-/// Yadea output: decodes the local CarPlay H.264 stream, re-encodes
-/// JPEG at the meter-negotiated canvas and pushes UDP slices at 10 FPS.
-/// Like every JPEG instrument path, neither its decoder nor encoding may
-/// block CarPlay.
+/// Decodes CarPlay H.264 on a dedicated decode queue and streams bounded JPEG frames to a Yadea
+/// dashboard over TCP 8888 (control) + UDP 8889 (fragmented JPEG) on an independent sender thread.
+/// Uses CPU rendering / 1:1 CVPixelBuffer fast path so projection continues smoothly while locked.
 final class YadeaOutput {
-    var onLog: ((String) -> Void)?
-    var onState: ((String) -> Void)?
-    var onKeyframeRequest: (() -> Void)?
-    private var session: YadeaOutputSession?
+    private let decodeQueue = DispatchQueue(label: "CarWithin.yadea.decode", qos: .userInitiated)
+    private let stateLock = NSLock()
+    private var session: Session?
+    private var lastLaunch: LaunchConfig?
+    private var bmsImage: CGImage?
+    private var bmsConfiguration = ANTBMSCardConfiguration()
 
-    // Called only on NativeReceiver.queue.
-    func start(localAddress: String, targetAddress: String) {
-        stop()
-        let run = YadeaOutputSession(localAddress: localAddress, targetAddress: targetAddress,
-                                     log: onLog ?? { _ in })
-        session = run
-        run.onLog = onLog
-        run.onKeyframeRequest = onKeyframeRequest
-        let state = onState
-        run.onState = { [weak run] message in
-            DispatchQueue.main.async { [weak run] in
-                guard let run, !run.isClosed else { return }
-                state?(message)
-            }
-        }
-        run.start()
+    private struct LaunchConfig {
+        let endpointProvider: () -> (local: String, target: String)
+        let controlPort: UInt16
+        let videoPort: UInt16
+        let onState: (String) -> Void
+        let onLog: (String) -> Void
+        let onDisplay: ((YadeaDisplay) -> Void)?
+        let requestKeyframe: () -> Void
     }
 
-    func append(_ data: Data, codec: VideoCodec) {
+    deinit { stop() }
+
+    func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
+        let current: Session? = stateLock.withLock {
+            bmsImage = image
+            bmsConfiguration = configuration
+            return session
+        }
+        current?.setBMSOverlay(image, configuration: configuration)
+    }
+
+    func start(localAddress: String, targetAddress: String,
+               controlPort: UInt16 = YadeaProtocol.controlPort,
+               videoPort: UInt16 = YadeaProtocol.videoPort,
+               endpointProvider: (() -> (local: String, target: String))? = nil,
+               onState: @escaping (String) -> Void,
+               onLog: @escaping (String) -> Void,
+               onDisplay: ((YadeaDisplay) -> Void)? = nil,
+               requestKeyframe: @escaping () -> Void) {
+        let resolvedProvider = endpointProvider ?? { (localAddress, targetAddress) }
+        let launch = LaunchConfig(
+            endpointProvider: resolvedProvider,
+            controlPort: controlPort,
+            videoPort: videoPort,
+            onState: onState,
+            onLog: onLog,
+            onDisplay: onDisplay,
+            requestKeyframe: requestKeyframe
+        )
+        let previous: Session? = stateLock.withLock {
+            let old = session
+            session = nil
+            lastLaunch = launch
+            return old
+        }
+        if let previous {
+            previous.cancel()
+            decodeQueue.async { previous.close() }
+        }
+        launchSession(launch)
+    }
+
+    func retryNow() {
+        let (current, launch): (Session?, LaunchConfig?) = stateLock.withLock {
+            (session, lastLaunch)
+        }
+        if let current, current.triggerRetryNow() {
+            return
+        }
+        if let launch {
+            launchSession(launch)
+        }
+    }
+
+    func append(_ data: Data, codec: VideoCodec, keyframe: Bool) {
         guard codec == .h264 else { return }
-        session?.append(data)
+        let current = stateLock.withLock { session }
+        current?.append(data, keyframe: keyframe)
     }
 
     func stop() {
-        session?.close(); session = nil
-    }
-    deinit { session?.close() }
-}
-
-final class YadeaOutputSession: @unchecked Sendable {
-    var onLog: ((String) -> Void)?
-    var onState: ((String) -> Void)?
-    var onKeyframeRequest: (() -> Void)?
-
-    private let connection: YadeaConnection
-    private let decodeQueue = DispatchQueue(label: "CarWithin.yadea.decode", qos: .userInitiated)
-    private let jpegQueue = DispatchQueue(label: "CarWithin.yadea.jpeg", qos: .userInitiated)
-    private let condition = NSCondition()
-    private var closed = false
-    private var failed = false
-    private var pending = 0
-    private var skipping = false
-    private var encoding = false
-    private var latestJPEG: Data?
-    private var latestSequence: UInt64 = 0
-    private var canvas = (width: YadeaProtocol.fallbackWidth, height: YadeaProtocol.fallbackHeight)
-    private var reportedJPEGError = false // confined to jpegQueue
-    private var decoderNeedsRecovery = false
-    private var lastDecoderRecoveryAt: TimeInterval = -.infinity
-    private var lastDecoderErrorAt: TimeInterval = -.infinity
-    private var decoder: TailingH264Decoder?
-    private var parameters = VideoParameterSets(codec: .h264)
-    private var waitingForKeyframe = true
-    // A GPU context cannot be used by a background iOS app; always use CPU here.
-    private let context = CIContext(options: [.cacheIntermediates: false, .useSoftwareRenderer: true])
-    private let colorSpace = CGColorSpaceCreateDeviceRGB()
-
-    init(localAddress: String, targetAddress: String, log: @escaping (String) -> Void) {
-        connection = YadeaConnection(localIP: localAddress, targetIP: targetAddress, log: log)
+        let previous: Session? = stateLock.withLock {
+            lastLaunch = nil
+            let old = session
+            session = nil
+            return old
+        }
+        guard let previous else { return }
+        previous.cancel()
+        decodeQueue.async { previous.close() }
     }
 
-    var isClosed: Bool { condition.lock(); defer { condition.unlock() }; return closed }
-    private var isActive: Bool { condition.lock(); defer { condition.unlock() }; return !closed && !failed }
+    private func launchSession(_ launch: LaunchConfig) {
+        let next = Session(
+            decodeQueue: decodeQueue,
+            endpointProvider: launch.endpointProvider,
+            controlPort: launch.controlPort,
+            videoPort: launch.videoPort,
+            onState: launch.onState,
+            onLog: launch.onLog,
+            onDisplay: launch.onDisplay,
+            requestKeyframe: launch.requestKeyframe
+        )
+        let (overlay, configuration, replaced): (CGImage?, ANTBMSCardConfiguration, Session?) = stateLock.withLock {
+            let old = session
+            session = next
+            return (bmsImage, bmsConfiguration, old)
+        }
+        if let replaced {
+            replaced.cancel()
+            decodeQueue.async { replaced.close() }
+        }
+        next.setBMSOverlay(overlay, configuration: configuration)
+        next.start()
+    }
 
-    func start() {
-        onState?(CWL("正在连接雅迪仪表…"))
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
-            do {
-                let display = try connection.start()
-                condition.lock()
-                canvas = (width: display.width, height: display.height)
-                condition.unlock()
-                guard !isClosed else { connection.stop(); return }
-                onLog?(CWL("雅迪 H.264 转码使用 CPU，锁屏后继续转换新画面"))
-                sendLoop()
-            } catch {
-                handleFailure(error)
+    private final class Session: @unchecked Sendable {
+        let decodeQueue: DispatchQueue
+        let endpointProvider: () -> (local: String, target: String)
+        let controlPort: UInt16
+        let videoPort: UInt16
+        let onState: (String) -> Void
+        let onLog: (String) -> Void
+        let onDisplay: ((YadeaDisplay) -> Void)?
+        let requestKeyframe: () -> Void
+
+        // Shared handoff state protected by `lock` (held for microseconds only).
+        private let lock = NSLock()
+        private var cancelled = false
+        private var hasEnded = false
+        private var acceptingFrames = true
+        private var queued = 0
+        private var skipping = false
+        private var decoded: CVPixelBuffer?
+        private var decodeError: Error?
+        private var activeConnection: YadeaConnection?
+        private var latestFrame: CVPixelBuffer?
+        private var latestFrameID: UInt64 = 0
+        private var bmsImage: CGImage?
+        private var bmsConfiguration = ANTBMSCardConfiguration()
+        private var bmsRevision: UInt64 = 0
+        private var retrySignal: UInt64 = 0
+        private var forceReconnectRequested = false
+
+        // Decode-queue-only state.
+        private var decoder: TailingH264Decoder?
+        private var parameters = VideoParameterSets(codec: .h264)
+        private var waitingForIDR = true
+        private var lastCodecFailure = -Double.infinity
+        private var consecutiveCodecFailures = 0
+
+        // Sender-thread-only state.
+        private let canvas = InstrumentVideoCanvas()
+        private var appliedBMSRevision: UInt64 = 0
+        private var lastEncodedFrameID: UInt64 = 0
+        private var lastTransientUDPLog = -Double.infinity
+        private var status = ""
+
+        private static let retryWindowSeconds: TimeInterval = 180
+        private static let stableSeconds: TimeInterval = 10
+        private static let healthCheckInterval: TimeInterval = 0.2
+
+        init(decodeQueue: DispatchQueue,
+             endpointProvider: @escaping () -> (local: String, target: String),
+             controlPort: UInt16, videoPort: UInt16,
+             onState: @escaping (String) -> Void,
+             onLog: @escaping (String) -> Void,
+             onDisplay: ((YadeaDisplay) -> Void)?,
+             requestKeyframe: @escaping () -> Void) {
+            self.decodeQueue = decodeQueue
+            self.endpointProvider = endpointProvider
+            self.controlPort = controlPort
+            self.videoPort = videoPort
+            self.onState = onState
+            self.onLog = onLog
+            self.onDisplay = onDisplay
+            self.requestKeyframe = requestKeyframe
+        }
+
+        func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
+            lock.withLock {
+                bmsImage = image
+                bmsConfiguration = configuration
+                bmsRevision &+= 1
             }
         }
-    }
 
-    /// Owns the session after a successful handshake: sends frames as they are
-    /// encoded, repeats heartbeats at least once per second, and stops cleanly.
-    private func sendLoop() {
-        var sequence = UInt32(0)
-        var lastHeartbeat = Date()
-        var lastFrameAt = Date.distantPast
-        var sentFirst = false
-        onState?(CWL("仪表已连接，等待 CarPlay 画面。"))
-        while !isClosed {
-            condition.lock()
-            let hasFrame = latestJPEG != nil
-            let due = hasFrame && Date() >= lastFrameAt.addingTimeInterval(0.1)
-            if !due {
-                _ = condition.wait(until: Date().addingTimeInterval(hasFrame ? 0.05 : 0.5))
+        /// Wakes any retry backoff immediately or forces a fresh reconnect if currently stuck.
+        /// Returns false if this session has already exited its worker loop.
+        func triggerRetryNow() -> Bool {
+            let (handled, connection): (Bool, YadeaConnection?) = lock.withLock {
+                guard !cancelled, !hasEnded else { return (false, nil) }
+                retrySignal &+= 1
+                forceReconnectRequested = true
+                return (true, activeConnection)
             }
-            let image = latestJPEG
-            let fresh = latestSequence
-            condition.unlock()
-            if isClosed { break }
-            do {
-                if Date() >= lastHeartbeat.addingTimeInterval(1.0) {
-                    try connection.sendHeartbeatIfNeeded()
-                    lastHeartbeat = Date()
+            if handled {
+                onLog(CWL("已手动触发雅迪仪表立即重连"))
+                connection?.close()
+            }
+            return handled
+        }
+
+        func start() {
+            report(CWL("正在连接雅迪仪表…"))
+            DispatchQueue.global(qos: .userInitiated).async { [self] in
+                var retryAttempt = 0
+                var retryWindowStarted: TimeInterval?
+
+                while active {
+                    let endpoint = endpointProvider()
+                    let connection = YadeaConnection(log: onLog)
+                    let registered = lock.withLock { () -> Bool in
+                        guard !cancelled else { return false }
+                        activeConnection = connection
+                        forceReconnectRequested = false
+                        return true
+                    }
+                    guard registered else {
+                        connection.close()
+                        break
+                    }
+
+                    var connected = false
+                    var connectedAt: TimeInterval = 0
+                    var failure: Error?
+                    do {
+                        let display = try connection.start(local: endpoint.local, target: endpoint.target,
+                                                           tcpPort: controlPort, udpPort: videoPort)
+                        connected = true
+                        connectedAt = ProcessInfo.processInfo.systemUptime
+                        guard active else { break }
+
+                        if let onDisplay, display.negotiated {
+                            DispatchQueue.main.async { onDisplay(display) }
+                        }
+
+                        // Ensure the first frame after (re)connect encodes immediately.
+                        lastEncodedFrameID = 0
+                        if lock.withLock({ latestFrame == nil }) {
+                            requestKeyframe()
+                        }
+
+                        let bounds = CGRect(x: 0, y: 0, width: display.width, height: display.height)
+                        let qualities: [CGFloat] = display.width * display.height > 320 * 240
+                            ? [0.72, 0.64, 0.54, 0.44, 0.34, 0.22, 0.12]
+                            : [0.80, 0.72, 0.62, 0.50, 0.35, 0.20, 0.10]
+                        let frameInterval = 1.0 / Double(max(1, display.fps))
+
+                        report(CWL("仪表已连接 · {1}×{2} @ {3} FPS，等待 CarPlay 画面…",
+                                   [String(display.width), String(display.height), String(display.fps)]))
+                        onLog(CWL("雅迪 JPEG 转码使用 CPU，锁屏后继续更新画面（上限 80 KiB）"))
+
+                        var nextFrame: TimeInterval?
+                        var lastHealthCheck = ProcessInfo.processInfo.systemUptime
+                        var statsStarted = lastHealthCheck
+                        var sentFrames = 0
+                        var droppedFrames = 0
+                        var totalBytes = 0
+                        var maxBytes = 0
+
+                        while active {
+                            let shouldContinue = try autoreleasepool { () throws -> Bool in
+                                let now = ProcessInfo.processInfo.systemUptime
+                                if now - lastHealthCheck >= Self.healthCheckInterval {
+                                    try connection.checkHealth()
+                                    lastHealthCheck = now
+                                }
+                                if retryAttempt > 0, now - connectedAt >= Self.stableSeconds {
+                                    retryAttempt = 0
+                                    retryWindowStarted = nil
+                                }
+
+                                let snapshot = lock.withLock {
+                                    (frame: latestFrame, frameID: latestFrameID,
+                                     bms: bmsImage, bmsConfig: bmsConfiguration, bmsRev: bmsRevision)
+                                }
+                                guard let frame = snapshot.frame else {
+                                    Thread.sleep(forTimeInterval: 0.025)
+                                    return true
+                                }
+
+                                let targetTime = nextFrame ?? now
+                                let remaining = targetTime - now
+                                if remaining > 0 {
+                                    Thread.sleep(forTimeInterval: min(remaining, 0.015))
+                                    return true
+                                }
+                                var upcoming = targetTime + frameInterval
+                                if upcoming < now - frameInterval {
+                                    upcoming = now
+                                }
+                                nextFrame = upcoming
+                                guard active else { return false }
+
+                                var bmsChanged = false
+                                if snapshot.bmsRev != appliedBMSRevision {
+                                    canvas.setBMSOverlay(snapshot.bms, configuration: snapshot.bmsConfig)
+                                    appliedBMSRevision = snapshot.bmsRev
+                                    bmsChanged = true
+                                }
+                                let needsRefresh = snapshot.frameID != lastEncodedFrameID || bmsChanged
+                                guard let jpeg = canvas.boundedJPEG(frame, in: bounds, refresh: needsRefresh,
+                                                                    byteLimit: YadeaProtocol.imageHardLimit,
+                                                                    qualities: qualities) else {
+                                    droppedFrames += 1
+                                    return true
+                                }
+                                lastEncodedFrameID = snapshot.frameID
+
+                                do {
+                                    try connection.sendJPEG(jpeg)
+                                    sentFrames += 1
+                                    totalBytes += jpeg.count
+                                    maxBytes = max(maxBytes, jpeg.count)
+                                    report(CWL("正在投屏 · {1}×{2} · JPEG · {3} FPS",
+                                               [String(display.width), String(display.height), String(display.fps)]))
+                                } catch let error as NinebotSocketError where error.isTransient {
+                                    droppedFrames += 1
+                                    let t = ProcessInfo.processInfo.systemUptime
+                                    if t - lastTransientUDPLog >= 5 {
+                                        lastTransientUDPLog = t
+                                        onLog(CWL("雅迪 UDP 发送缓冲区繁忙，已跳过一帧：{1}", [error.localizedDescription]))
+                                    }
+                                }
+
+                                let elapsed = ProcessInfo.processInfo.systemUptime - statsStarted
+                                if elapsed >= 5, sentFrames > 0 {
+                                    let fps = Double(sentFrames) / elapsed
+                                    let avgKB = Double(totalBytes) / Double(sentFrames) / 1024.0
+                                    let maxKB = Double(maxBytes) / 1024.0
+                                    onLog(String(format: CWL("雅迪窗口 %.1f 秒：发送 %.1f FPS，JPEG 平均 %.1f / 最大 %.1f KiB，跳过 %d 帧"),
+                                                 elapsed, fps, avgKB, maxKB, droppedFrames))
+                                    statsStarted = ProcessInfo.processInfo.systemUptime
+                                    sentFrames = 0; droppedFrames = 0; totalBytes = 0; maxBytes = 0
+                                }
+                                return true
+                            }
+                            if !shouldContinue { break }
+                        }
+                    } catch {
+                        failure = error
+                    }
+
+                    let manualReconnect = lock.withLock { () -> Bool in
+                        if activeConnection === connection { activeConnection = nil }
+                        let forced = forceReconnectRequested
+                        forceReconnectRequested = false
+                        return forced
+                    }
+                    if connected && !manualReconnect {
+                        connection.finish()
+                    } else {
+                        connection.close()
+                    }
+
+                    guard active else { break }
+                    if manualReconnect {
+                        retryAttempt = 0
+                        retryWindowStarted = nil
+                        report(CWL("正在重新连接雅迪仪表…"))
+                        continue
+                    }
+                    guard let error = failure else { break }
+
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if connected, now - connectedAt >= Self.stableSeconds {
+                        retryAttempt = 0
+                        retryWindowStarted = nil
+                    }
+                    let windowStart = retryWindowStarted ?? now
+                    retryWindowStarted = windowStart
+                    if now - windowStart >= Self.retryWindowSeconds {
+                        let message = CWL("雅迪持续重连超过 3 分钟仍失败，请检查仪表 Wi-Fi 或点「立即重连仪表」：{1}",
+                                          [error.localizedDescription])
+                        onLog(message)
+                        report(message)
+                        break
+                    }
+
+                    retryAttempt += 1
+                    let delay: Int = retryAttempt <= 1 ? 1 : retryAttempt == 2 ? 2 : retryAttempt == 3 ? 4 : 5
+                    if retryAttempt <= 3 || retryAttempt % 6 == 0 {
+                        onLog(CWL("雅迪连接中断（{1}），{2} 秒后重试（第 {3} 次）",
+                                  [error.localizedDescription, String(delay), String(retryAttempt)]))
+                    }
+                    report(CWL("雅迪连接中断，{1} 秒后自动重连（第 {2} 次）",
+                               [String(delay), String(retryAttempt)]))
+
+                    let signalBeforeSleep = lock.withLock { retrySignal }
+                    let sleepResult = sleepInterruptible(TimeInterval(delay), retrySignal: signalBeforeSleep)
+                    if sleepResult == .cancelled { break }
+                    if sleepResult == .manualRetry {
+                        retryAttempt = 0
+                        retryWindowStarted = nil
+                        report(CWL("正在重新连接雅迪仪表…"))
+                    } else {
+                        report(CWL("正在重连雅迪仪表（第 {1} 次）…", [String(retryAttempt)]))
+                    }
                 }
-                guard let image else { continue }
-                sequence &+= 1
-                try connection.send(imageJPEG: image, sequence: sequence)
-                lastFrameAt = Date()
-                if !sentFirst {
-                    sentFirst = true
-                    let message = CWL("正在投屏 · {1}×{2} · JPEG · 10 FPS",
-                                      [String(canvas.width), String(canvas.height)])
-                    onState?(message)
-                    _ = fresh
-                }
-            } catch {
-                handleFailure(error)
-                return
+
+                lock.withLock { hasEnded = true }
+                decodeQueue.async { [self] in close() }
             }
         }
-        if !failed { connection.stop() }
-    }
 
-    func append(_ data: Data) {
-        let keyframe = (try? AnnexB.units(in: data).contains { VideoCodec.h264.isRandomAccess($0) }) == true
-        condition.lock()
-        guard !closed, !failed else { condition.unlock(); return }
-        if pending >= 8 || (skipping && !keyframe) {
-            let request = !skipping
-            skipping = true
-            condition.unlock()
-            if request { onKeyframeRequest?() }
-            return
-        }
-        skipping = false
-        pending += 1
-        condition.unlock()
-        decodeQueue.async { [self] in
-            defer {
-                condition.lock(); pending -= 1; condition.unlock()
-            }
-            guard isActive else { return }
-            do {
-                condition.lock()
-                let recovery = decoderNeedsRecovery
-                let mayRecover = ProcessInfo.processInfo.systemUptime - lastDecoderRecoveryAt >= 2
-                if recovery && keyframe && mayRecover {
-                    decoderNeedsRecovery = false
-                    lastDecoderRecoveryAt = ProcessInfo.processInfo.systemUptime
-                }
-                condition.unlock()
-                if recovery {
-                    guard keyframe, mayRecover else { return }
-                    decoder?.invalidate(); decoder = nil; waitingForKeyframe = true
-                    onLog?(CWL("雅迪解码会话失效，正在从关键帧重建"))
-                }
-                let units = try AnnexB.units(in: data)
-                var changed = false
-                var picture: [Data] = []
-                for unit in units {
-                    if VideoCodec.h264.parameterSet(unit) != nil {
-                        if parameters.absorb(unit) { changed = true }
-                    } else { picture.append(unit) }
-                }
-                if parameters.isComplete && (changed || decoder == nil) {
-                    guard keyframe else { onKeyframeRequest?(); return }
-                    decoder?.invalidate()
-                    decoder = try TailingH264Decoder(configuration: parameters.decoderConfigurationRecord(),
-                        output: { [weak self] in self?.encode($0) },
-                        failure: { [weak self] in self?.decoderFailed($0) })
-                    onLog?(CWL("雅迪 H.264：{1}", [String(describing: decoder?.backendDescription ?? CWL("未创建"))]))
-                    waitingForKeyframe = true
-                }
-                guard let decoder, !picture.isEmpty, !waitingForKeyframe || keyframe else { return }
-                waitingForKeyframe = false
-                try decoder.decode(AnnexB.lengthPrefixed(picture),
-                    presentationTimeMicroseconds: Int64(ProcessInfo.processInfo.systemUptime * 1_000_000), isKeyframe: keyframe)
-                decoder.waitForFrames()
-            } catch {
-                waitingForKeyframe = true
-                decoderFailed(error)
+        private enum SleepOutcome { case elapsed, manualRetry, cancelled }
+
+        private func sleepInterruptible(_ duration: TimeInterval, retrySignal initialSignal: UInt64) -> SleepOutcome {
+            let deadline = ProcessInfo.processInfo.systemUptime + duration
+            while true {
+                let (isCancelled, signal) = lock.withLock { (cancelled, retrySignal) }
+                if isCancelled { return .cancelled }
+                if signal != initialSignal { return .manualRetry }
+                let remaining = deadline - ProcessInfo.processInfo.systemUptime
+                if remaining <= 0 { return .elapsed }
+                Thread.sleep(forTimeInterval: min(remaining, 0.025))
             }
         }
-    }
 
-    private func decoderFailed(_ error: Error) {
-        condition.lock()
-        guard !closed, !failed else { condition.unlock(); return }
-        decoderNeedsRecovery = true
-        let now = ProcessInfo.processInfo.systemUptime
-        let report = now - lastDecoderErrorAt >= 5
-        if report { lastDecoderErrorAt = now }
-        condition.unlock()
-        if report { onLog?(CWL("雅迪 H.264 解码失败：{1}", [String(describing: error.localizedDescription)])) }
-        onKeyframeRequest?()
-    }
+        private var active: Bool { lock.withLock { !cancelled } }
 
-    private func encode(_ buffer: CVPixelBuffer) {
-        condition.lock()
-        guard !closed, !failed, !encoding else { condition.unlock(); return }
-        encoding = true
-        let bounds = canvas
-        condition.unlock()
-        jpegQueue.async { [self] in
-            defer {
-                condition.lock(); encoding = false; condition.unlock()
+        func cancel() {
+            let connection: YadeaConnection? = lock.withLock {
+                cancelled = true
+                return activeConnection
             }
-            guard isActive else { return }
+            connection?.requestStop()
+        }
+
+        func append(_ data: Data, keyframe: Bool) {
+            let (accepted, needsKeyframe) = lock.withLock {
+                guard !cancelled, acceptingFrames else { return (false, false) }
+                if queued >= 6 {
+                    let request = !skipping
+                    skipping = true
+                    return (false, request)
+                }
+                guard !skipping || keyframe else { return (false, false) }
+                skipping = false
+                queued += 1
+                return (true, false)
+            }
+            if needsKeyframe { requestKeyframe() }
+            guard accepted else { return }
+            decodeQueue.async { [self] in
+                defer { lock.withLock { queued -= 1 } }
+                guard lock.withLock({ !cancelled && acceptingFrames }) else { return }
+                decode(data, keyframe: keyframe)
+            }
+        }
+
+        private func decode(_ data: Data, keyframe: Bool) {
             autoreleasepool {
-                let source = CIImage(cvPixelBuffer: buffer)
-                let rect = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
-                let scale = min(rect.width / source.extent.width, rect.height / source.extent.height)
-                let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-                let centered = scaled.transformed(by: CGAffineTransform(
-                    translationX: (rect.width - scaled.extent.width) / 2 - scaled.extent.minX,
-                    y: (rect.height - scaled.extent.height) / 2 - scaled.extent.minY))
-                let image = centered.composited(over: CIImage(color: .black).cropped(to: rect)).cropped(to: rect)
                 do {
-                    let encoded = try YadeaJPEGEncoder.encode(image, context: context, colorSpace: colorSpace)
-                    reportedJPEGError = false
-                    condition.lock()
-                    if !closed && !failed {
-                        latestJPEG = encoded
-                        latestSequence &+= 1; condition.broadcast()
+                    var picture: [Data] = []
+                    for unit in try AnnexB.units(in: data) {
+                        if VideoCodec.h264.parameterSet(unit) != nil {
+                            if parameters.absorb(unit) { waitingForIDR = true }
+                        } else {
+                            picture.append(unit)
+                        }
                     }
-                    condition.unlock()
+                    if waitingForIDR {
+                        guard parameters.isComplete, keyframe, !picture.isEmpty else { return }
+                        // Immediately recover on the first IDR after a lock-screen invalidation (-12903);
+                        // only throttle if consecutive rebuild attempts keep failing.
+                        if consecutiveCodecFailures >= 2,
+                           ProcessInfo.processInfo.systemUptime - lastCodecFailure < 0.5 {
+                            requestKeyframe()
+                            return
+                        }
+                        decoder?.invalidate()
+                        decoder = try TailingH264Decoder(configuration: parameters.decoderConfigurationRecord(),
+                            output: { [weak self] image in
+                                guard let self else { return }
+                                self.lock.withLock { self.decoded = image }
+                            }, failure: { [weak self] error in
+                                guard let self else { return }
+                                self.lock.withLock { self.decodeError = error }
+                            })
+                        waitingForIDR = false
+                    }
+                    guard let decoder, !picture.isEmpty else { return }
+                    try decoder.decode(AnnexB.lengthPrefixed(picture),
+                        presentationTimeMicroseconds: Int64(ProcessInfo.processInfo.systemUptime * 1_000_000),
+                        isKeyframe: keyframe)
+                    decoder.waitForFrames()
+                    let (image, error) = lock.withLock {
+                        defer { decoded = nil; decodeError = nil }
+                        return (decoded, decodeError)
+                    }
+                    if let error { throw error }
+                    if let image {
+                        consecutiveCodecFailures = 0
+                        lock.withLock {
+                            latestFrame = image
+                            latestFrameID &+= 1
+                        }
+                    }
                 } catch {
-                    // A bad frame must not replace a valid cached image or flood the log.
-                    if !reportedJPEGError && isActive {
-                        reportedJPEGError = true
-                        onLog?(CWL("雅迪跳过无法编码的画面：{1}", [String(describing: error.localizedDescription)]))
+                    consecutiveCodecFailures += 1
+                    decoder?.invalidate()
+                    decoder = nil
+                    lock.withLock { decoded = nil; decodeError = nil }
+                    waitingForIDR = true
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if now - lastCodecFailure > 4 {
+                        onLog(CWL("雅迪解码恢复：{1}", [error.localizedDescription]))
                     }
+                    lastCodecFailure = now
+                    requestKeyframe()
                 }
             }
         }
-    }
 
-    private func handleFailure(_ error: Error) {
-        var recovered = false
-        condition.lock()
-        if !closed && !failed {
-            failed = true
-            latestJPEG = nil
-            recovered = true
-        }
-        condition.unlock()
-        connection.stop()
-        decodeQueue.async { [self] in decoder?.invalidate(); decoder = nil }
-        guard recovered else { return }
-        let message = CWL("雅迪连接失败：{1}", [String(describing: error.localizedDescription)])
-        onLog?(message)
-        onState?(message)
-    }
-
-    func close() {
-        condition.lock(); closed = true; latestJPEG = nil; condition.broadcast(); condition.unlock()
-        connection.stop()
-        decodeQueue.async { [self] in decoder?.invalidate(); decoder = nil }
-    }
-}
-
-/// Yadea JPEG budget: quality steps 80 → 65 → 50 → 35; the first frame within
-/// 240 KiB wins, otherwise the last candidate goes out unchanged.
-enum YadeaJPEGEncoder {
-    static let byteLimit = YadeaProtocol.maximumImageBytes
-
-    static func encode(_ image: CIImage, context: CIContext, colorSpace: CGColorSpace) throws -> Data {
-        var last: Data?
-        for quality in [80, 65, 50, 35] {
-            guard let data = context.jpegRepresentation(of: image, colorSpace: colorSpace,
-                options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: CGFloat(quality) / 100]) else {
-                throw EncodingError.unavailable
+        private func report(_ message: String) {
+            guard active, message != status else { return }
+            status = message
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.active else { return }
+                self.onState(message)
             }
-            if data.count <= byteLimit { return data }
-            last = data
         }
-        guard let last else { throw EncodingError.unavailable }
-        return last
-    }
 
-    private enum EncodingError: LocalizedError {
-        case unavailable
-        var errorDescription: String? { CWL("JPEG 编码失败") }
+        func close() {
+            let connection: YadeaConnection? = lock.withLock {
+                acceptingFrames = false
+                latestFrame = nil
+                return activeConnection
+            }
+            connection?.requestStop()
+            decoder?.invalidate()
+            decoder = nil
+        }
     }
 }

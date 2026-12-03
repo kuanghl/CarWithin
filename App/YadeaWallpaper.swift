@@ -51,7 +51,7 @@ final class YadeaWallpaperSession {
         self.address = address
         self.onStatus = onStatus
         self.onLog = onLog
-        connection = YadeaWallpaperConnection(host: address, port: YadeaProtocol.wallpaperPort)
+        connection = YadeaWallpaperConnection(host: address, port: YadeaWallpaperWire.wallpaperPort)
     }
 
     func run(source: Data) throws -> YadeaWallpaperUploadResult {
@@ -60,12 +60,12 @@ final class YadeaWallpaperSession {
         guard !heartbeatStopped else { throw YadeaWallpaperError.connectionFailed(CWL("已取消")) }
 
         onStatus(CWL("正在读取仪表壁纸参数"))
-        try connection.send(YadeaProtocol.wallpaperFrame(inner: YadeaProtocol.wallpaperInner(
-            cmd: YadeaWallpaperCommand.startRequest, payload: YadeaProtocol.wallpaperStartPayload)))
+        try connection.send(YadeaWallpaperWire.wallpaperFrame(inner: YadeaWallpaperWire.wallpaperInner(
+            cmd: YadeaWallpaperCommand.startRequest, payload: YadeaWallpaperWire.wallpaperStartPayload)))
         startHeartbeat()
 
         let start = try awaitResponse(YadeaWallpaperCommand.startResponse)
-        guard let display = YadeaProtocol.parseWallpaperDisplay(start.data) else {
+        guard let display = YadeaWallpaperWire.parseWallpaperDisplay(start.data) else {
             throw YadeaWallpaperError.invalidDisplay
         }
         onLog(CWL("壁纸：仪表要求 {1}×{2}，格式={3}",
@@ -84,22 +84,22 @@ final class YadeaWallpaperSession {
         onLog(CWL("壁纸：格式 {1}，转换后 {2} 字节", [String(display.type), String(encoded.count)]))
         let bytes = [UInt8](encoded)
 
-        try connection.send(YadeaProtocol.wallpaperFrame(inner: YadeaProtocol.wallpaperInner(
+        try connection.send(YadeaWallpaperWire.wallpaperFrame(inner: YadeaWallpaperWire.wallpaperInner(
             cmd: YadeaWallpaperCommand.paramRequest,
-            payload: YadeaProtocol.uint32BE(bytes.count) + YadeaProtocol.wallpaperParamReserved)))
+            payload: YadeaWallpaperWire.uint32BE(bytes.count) + YadeaWallpaperWire.wallpaperParamReserved)))
         let param = try awaitResponse(YadeaWallpaperCommand.paramResponse)
-        guard let confirmed = YadeaProtocol.readUInt32BE(param.data, 0), confirmed == bytes.count else {
+        guard let confirmed = YadeaWallpaperWire.readUInt32BE(param.data, 0), confirmed == bytes.count else {
             throw YadeaWallpaperError.lengthMismatch
         }
 
-        let chunks = Int(ceil(Double(bytes.count) / Double(YadeaProtocol.packetSize)))
+        let chunks = Int(ceil(Double(bytes.count) / Double(YadeaWallpaperWire.packetSize)))
         var offset = 0
         var index = 0
         while offset < bytes.count {
-            let length = min(YadeaProtocol.packetSize, bytes.count - offset)
-            var payload = YadeaProtocol.wallpaperChunkPayload(image: bytes, offset: offset, length: length)
+            let length = min(YadeaWallpaperWire.packetSize, bytes.count - offset)
+            var payload = YadeaWallpaperWire.wallpaperChunkPayload(image: bytes, offset: offset, length: length)
             payload.append(contentsOf: bytes[offset..<(offset + length)])
-            try connection.send(YadeaProtocol.wallpaperFrame(inner: YadeaProtocol.wallpaperInner(
+            try connection.send(YadeaWallpaperWire.wallpaperFrame(inner: YadeaWallpaperWire.wallpaperInner(
                 cmd: YadeaWallpaperCommand.dataRequest, payload: payload)))
             let ack = try awaitResponse(YadeaWallpaperCommand.dataResponse)
             guard ack.data.first == 0 else {
@@ -114,8 +114,8 @@ final class YadeaWallpaperSession {
         }
 
         onStatus(CWL("仪表确认壁纸 100%"))
-        try connection.send(YadeaProtocol.wallpaperFrame(inner: YadeaProtocol.wallpaperInner(
-            cmd: YadeaWallpaperCommand.endRequest, payload: YadeaProtocol.wallpaperEndSuccessPayload)))
+        try connection.send(YadeaWallpaperWire.wallpaperFrame(inner: YadeaWallpaperWire.wallpaperInner(
+            cmd: YadeaWallpaperCommand.endRequest, payload: YadeaWallpaperWire.wallpaperEndSuccessPayload)))
         let end = try awaitResponse(YadeaWallpaperCommand.endResponse)
         guard let first = end.data.first, first & 3 != 0 else {
             throw YadeaWallpaperError.connectionFailed(CWL("仪表未确认壁纸生效"))
@@ -127,7 +127,7 @@ final class YadeaWallpaperSession {
     }
 
     /// 逐帧等待期望命令；心跳与未知命令按原实现忽略。
-    private func awaitResponse(_ expected: UInt8) throws -> YadeaProtocol.WallpaperInnerFrame {
+    private func awaitResponse(_ expected: UInt8) throws -> YadeaWallpaperWire.WallpaperInnerFrame {
         try connection.receiveInner(expected: expected, timeout: 15, log: onLog)
     }
 
@@ -218,13 +218,13 @@ enum YadeaJieLiImage {
                 row[x * 2] = UInt8((pixel >> 8) & 0xFF)
                 row[x * 2 + 1] = UInt8(pixel & 0xFF)
             }
-            rows.append(YadeaProtocol.rleCompressRow(row, pixelSize: 2))
+            rows.append(YadeaWallpaperWire.rleCompressRow(row, pixelSize: 2))
         }
 
-        var output: [UInt8] = YadeaProtocol.uint32LE(0)
+        var output: [UInt8] = YadeaWallpaperWire.uint32LE(0)
         var offset = 0
         for row in rows {
-            output.append(contentsOf: YadeaProtocol.uint32LE(offset))
+            output.append(contentsOf: YadeaWallpaperWire.uint32LE(offset))
             offset += row.count
         }
         for row in rows { output.append(contentsOf: row) }
@@ -298,13 +298,13 @@ final class YadeaWallpaperConnection: @unchecked Sendable {
     }
 
     func sendHeartbeat() throws {
-        try send(YadeaProtocol.wallpaperFrame(inner: YadeaProtocol.wallpaperInner(
-            cmd: YadeaWallpaperCommand.heartbeat, payload: YadeaProtocol.wallpaperHeartbeatPayload())))
+        try send(YadeaWallpaperWire.wallpaperFrame(inner: YadeaWallpaperWire.wallpaperInner(
+            cmd: YadeaWallpaperCommand.heartbeat, payload: YadeaWallpaperWire.wallpaperHeartbeatPayload())))
     }
 
     /// 等待期望命令的内层帧；复刻原实现的固件校验和特例。
     func receiveInner(expected: UInt8, timeout: TimeInterval, log: @escaping (String) -> Void)
-        throws -> YadeaProtocol.WallpaperInnerFrame {
+        throws -> YadeaWallpaperWire.WallpaperInnerFrame {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             lock.lock()
@@ -344,25 +344,25 @@ final class YadeaWallpaperConnection: @unchecked Sendable {
 
     /// YD + 0x4C + u32be(inner+3) + inner + checksum + KJ；返回完整帧与消耗字节数。
     private func parseOuterFrames(_ bytes: [UInt8], log: @escaping (String) -> Void)
-        -> (frames: [YadeaProtocol.WallpaperInnerFrame], consumedBytes: Int) {
-        var frames: [YadeaProtocol.WallpaperInnerFrame] = []
+        -> (frames: [YadeaWallpaperWire.WallpaperInnerFrame], consumedBytes: Int) {
+        var frames: [YadeaWallpaperWire.WallpaperInnerFrame] = []
         var index = 0
         var consumed = 0
         while index + 5 + 5 <= bytes.count {
             while index + 1 < bytes.count, !(bytes[index] == 0x59 && bytes[index + 1] == 0x44) { index += 1 }
             guard index + 12 <= bytes.count else { break }
-            guard bytes[index + 2] == YadeaProtocol.responseProtocolID,
-                  let declared = YadeaProtocol.readUInt32BE(bytes, index + 3),
+            guard bytes[index + 2] == YadeaWallpaperWire.responseProtocolID,
+                  let declared = YadeaWallpaperWire.readUInt32BE(bytes, index + 3),
                   declared >= 3, declared <= 2_097_156 else { index += 1; continue }
             let end = index + declared + 7
             guard end <= bytes.count else { break }
             guard bytes[end - 2] == 0x4B, bytes[end - 1] == 0x4A else { index += 1; continue }
             let inner = Array(bytes[(index + 7)..<(end - 3)])
             guard inner.count >= 5,
-                  let dataLength = YadeaProtocol.readUInt32BE(inner, 1),
+                  let dataLength = YadeaWallpaperWire.readUInt32BE(inner, 1),
                   inner.count == dataLength + 5 else { index += 1; continue }
             let stored = Int(bytes[end - 3])
-            let expected = (Int(YadeaProtocol.responseProtocolID)
+            let expected = (Int(YadeaWallpaperWire.responseProtocolID)
                 + bytes[(index + 3)...(index + 6)].reduce(0) { $0 + Int($1) }
                 + inner.reduce(0) { $0 + Int($1) }) & 0xFF
             if !Self.checksumAccepted(inner: inner, declared: declared, dataLength: dataLength,
@@ -372,7 +372,7 @@ final class YadeaWallpaperConnection: @unchecked Sendable {
                 consumed = end
                 continue
             }
-            frames.append(YadeaProtocol.WallpaperInnerFrame(cmd: inner[0], data: Array(inner[5...])))
+            frames.append(YadeaWallpaperWire.WallpaperInnerFrame(cmd: inner[0], data: Array(inner[5...])))
             index = end
             consumed = end
         }
@@ -388,7 +388,7 @@ final class YadeaWallpaperConnection: @unchecked Sendable {
         if cmd == 0x21 && declared == 16 && dataLength == 8 && stored == (expected + 2) & 0xFF { return true }
         if cmd == 0x24 && declared == 9 && dataLength == 1 && stored == (expected - 1) & 0xFF { return true }
         if cmd == 0x23 && declared == 9 && dataLength == 1 {
-            let headerChecksum = (Int(YadeaProtocol.responseProtocolID)
+            let headerChecksum = (Int(YadeaWallpaperWire.responseProtocolID)
                 + inner.prefix(5).reduce(0) { $0 + Int($1) }) & 0xFF
             if stored == headerChecksum { return true }
         }

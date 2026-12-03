@@ -2,29 +2,106 @@ import CoreImage
 import CoreVideo
 import Foundation
 import ImageIO
+import VideoToolbox
 
-/// Shared canvas for Ninebot JPEG and Ninebot/ZEEHO H.264 outputs. Used only on the output queue.
+/// Shared canvas for Ninebot JPEG, Yadea JPEG, and Ninebot/ZEEHO H.264 outputs. Used only on the owning output queue/thread.
 final class InstrumentVideoCanvas {
     private var bmsOverlay: CIImage?
     private var bmsConfiguration = ANTBMSCardConfiguration()
+    private let colorSpace = CGColorSpaceCreateDeviceRGB()
     private lazy var compositor = CIContext(options: [.useSoftwareRenderer: true, .cacheIntermediates: false])
     private var cachedJPEG: Data?
     private var cachedBounds: CGRect?
+    private var adaptiveQualityIndex = 0
+    private var lowByteStreak = 0
 
     func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
         bmsOverlay = image.map { CIImage(cgImage: $0) }
         bmsConfiguration = configuration
         cachedJPEG = nil
+        adaptiveQualityIndex = 0
+        lowByteStreak = 0
     }
 
     func jpeg(_ image: CVPixelBuffer, in bounds: CGRect, refresh: Bool) -> Data? {
         if refresh || cachedJPEG == nil || cachedBounds != bounds {
-            cachedJPEG = compositor.jpegRepresentation(of: fittedCanvas(image, in: bounds),
-                colorSpace: CGColorSpaceCreateDeviceRGB(),
-                options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8])
+            cachedJPEG = autoreleasepool {
+                compositor.jpegRepresentation(of: fittedCanvas(image, in: bounds),
+                    colorSpace: colorSpace,
+                    options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.8])
+            }
             cachedBounds = bounds
         }
         return cachedJPEG
+    }
+
+    func boundedJPEG(_ image: CVPixelBuffer, in bounds: CGRect, refresh: Bool,
+                     byteLimit: Int, qualities: [CGFloat]) -> Data? {
+        if !refresh, let cachedJPEG, cachedBounds == bounds, cachedJPEG.count <= byteLimit {
+            return cachedJPEG
+        }
+        guard !qualities.isEmpty else { return nil }
+        if cachedBounds != bounds {
+            adaptiveQualityIndex = 0
+            lowByteStreak = 0
+        }
+        var startIndex = min(adaptiveQualityIndex, qualities.count - 1)
+        if startIndex > 0, lowByteStreak >= 8 {
+            startIndex -= 1
+            lowByteStreak = 0
+        }
+        let result: (data: Data, qualityIndex: Int)? = autoreleasepool {
+            guard let cgImage = renderCGImage(image, in: bounds) else { return nil }
+            for index in startIndex..<qualities.count {
+                if let data = Self.encodeJPEG(cgImage, quality: qualities[index]),
+                   !data.isEmpty, data.count <= byteLimit {
+                    return (data, index)
+                }
+            }
+            return nil
+        }
+        if let result {
+            cachedJPEG = result.data
+            cachedBounds = bounds
+            adaptiveQualityIndex = result.qualityIndex
+            if result.qualityIndex > 0, result.data.count <= (byteLimit * 72) / 100 {
+                lowByteStreak += 1
+            } else {
+                lowByteStreak = 0
+            }
+            return result.data
+        }
+        return nil
+    }
+
+    /// Fast path: when source matches destination 1:1 with no BMS overlay, convert the CVPixelBuffer
+    /// directly to a CGImage and skip Core Image software scaling completely.
+    private func renderCGImage(_ image: CVPixelBuffer, in bounds: CGRect) -> CGImage? {
+        let targetWidth = Int(bounds.width.rounded())
+        let targetHeight = Int(bounds.height.rounded())
+        if bmsOverlay == nil,
+           CVPixelBufferGetWidth(image) == targetWidth,
+           CVPixelBufferGetHeight(image) == targetHeight {
+            var direct: CGImage?
+            if VTCreateCGImageFromCVPixelBuffer(image, options: nil, imageOut: &direct) == noErr,
+               let direct {
+                return direct
+            }
+        }
+        let canvas = fittedCanvas(image, in: bounds)
+        return compositor.createCGImage(canvas, from: bounds, format: .RGBA8,
+                                        colorSpace: colorSpace, deferred: false)
+    }
+
+    private static func encodeJPEG(_ image: CGImage, quality: CGFloat) -> Data? {
+        guard let buffer = CFDataCreateMutable(kCFAllocatorDefault, 0),
+              let destination = CGImageDestinationCreateWithData(buffer, "public.jpeg" as CFString, 1, nil) else {
+            return nil
+        }
+        let options: CFDictionary = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
+        CGImageDestinationAddImage(destination, image, options)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return buffer as Data
     }
 
     private enum CanvasError: LocalizedError {
@@ -41,7 +118,9 @@ final class InstrumentVideoCanvas {
                                          [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer)
         guard status == kCVReturnSuccess, let buffer else { throw CanvasError.allocation(status) }
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        compositor.render(fittedCanvas(image, in: bounds), to: buffer, bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+        autoreleasepool {
+            compositor.render(fittedCanvas(image, in: bounds), to: buffer, bounds: bounds, colorSpace: colorSpace)
+        }
         return buffer
     }
 
