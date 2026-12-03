@@ -2888,32 +2888,6 @@ extension ReceiverViewController {
         updatePictureInPicturePolicy()
     }
 
-    /// 雅迪入口页：关闭设置面板，需要时按雅迪输出启动投屏。
-    private func openYadeaConsole(autoStart: Bool) {
-        yadeaAddressField.text = UserDefaults.standard.string(forKey: "yadeaAddress") ?? YadeaProtocol.defaultAddress
-        let finish = { [weak self] in
-            guard let self, autoStart else { return }
-            self.startYadeaSession()
-        }
-        if let navigation = settingsNavigation {
-            navigation.dismiss(animated: true, completion: finish)
-        } else {
-            finish()
-        }
-    }
-
-    private func startYadeaSession() {
-        guard !running, !waitingForNetwork else { return }
-        if !isYadeaMode {
-            headUnitOutput.selectedSegmentIndex = HeadUnitOutput.yadea5.menuIndex
-        }
-        // 入口页可能改过 UserDefaults，先同步到设置字段再启动。
-        yadeaAddressField.text = UserDefaults.standard.string(forKey: "yadeaAddress") ?? YadeaProtocol.defaultAddress
-        refreshVideoOutputSummary()
-        reloadVisibleSettings()
-        toggleReceiver()
-    }
-
     private var editingLockedFooter: String? { running ? CWL("CarPlay 运行中，停止后才能修改这些设置。") : nil }
     private func onOff(_ toggle: UISwitch) -> () -> String? { { toggle.isOn ? CWL("开") : CWL("关") } }
     private func page(_ title: String, _ build: @escaping () -> [SettingsSection]) -> SettingsPageController {
@@ -3100,13 +3074,6 @@ extension ReceiverViewController {
                 }) { [unowned self] in self.ninebotVehiclePage() })
             }
             connection.append(.page(CWL("输出设置"), icon: ("slider.horizontal.3", .systemGray)) { [unowned self] in self.headUnitPage() })
-            connection.append(.page(CWL("雅迪仪表主页"), icon: ("scooter", .systemOrange), detail: { CWL("首页 / 壁纸") }) { [unowned self] in
-                let controller = UIHostingController(rootView: YadeaRootView(openConsole: { [weak self] autoStart in
-                    self?.openYadeaConsole(autoStart: autoStart)
-                }))
-                controller.title = CWL("雅迪仪表主页")
-                return controller
-            })
             if outputMode == .browser {
                 connection.append(.page(CWL("HTTPS 设置"), icon: ("lock.shield", .systemBlue)) { [unowned self] in self.httpsSettingsPage() })
             }
@@ -3585,6 +3552,8 @@ extension ReceiverViewController {
             case .yadea5, .yadea6, .yadea7:
                 return [
                     SettingsSection(CWL("雅迪仪表（实验）"), footer: CWL("车辆上电后让 iPhone 加入仪表 Wi-Fi，在「Wi-Fi 与网络」填写该网络信息，再启动 CarPlay。雅迪热点通常是 2.4GHz，兼容信道请填 6/11/1；默认 36 是 5GHz，可能导致 iOS 不回连。请先退出雅迪智行的投屏导航。画面尺寸以仪表握手上报为准，5 寸约 800×480、6 寸约 1024×600。"), [
+                        .info(CWL("连接方式"), "TCP 8888 · UDP 8889 · JPEG · 10 FPS"),
+                        .info(CWL("画面规格"), CWL("跟随仪表 0x20 握手上报")),
                         .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
                         .action(CWL("上传仪表壁纸"), icon: ("photo", .systemBlue)) { [unowned self] in
                             let address = (self.yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

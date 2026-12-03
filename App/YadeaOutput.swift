@@ -15,7 +15,6 @@ final class YadeaOutput {
     // Called only on NativeReceiver.queue.
     func start(localAddress: String, targetAddress: String) {
         stop()
-        YadeaSessionStatus.shared.publish(.connecting, CWL("正在连接雅迪仪表…"))
         let run = YadeaOutputSession(localAddress: localAddress, targetAddress: targetAddress,
                                      log: onLog ?? { _ in })
         session = run
@@ -38,7 +37,6 @@ final class YadeaOutput {
 
     func stop() {
         session?.close(); session = nil
-        YadeaSessionStatus.shared.publish(.idle, CWL("投屏已停止"))
     }
     deinit { session?.close() }
 }
@@ -128,8 +126,6 @@ final class YadeaOutputSession: @unchecked Sendable {
                     let message = CWL("正在投屏 · {1}×{2} · JPEG · 10 FPS",
                                       [String(canvas.width), String(canvas.height)])
                     onState?(message)
-                    YadeaSessionStatus.shared.publish(.streaming, message)
-                    YadeaSessionStatus.shared.publishCanvas("\(canvas.width)×\(canvas.height)")
                     _ = fresh
                 }
             } catch {
@@ -269,7 +265,6 @@ final class YadeaOutputSession: @unchecked Sendable {
         let message = CWL("雅迪连接失败：{1}", [String(describing: error.localizedDescription)])
         onLog?(message)
         onState?(message)
-        YadeaSessionStatus.shared.publish(.idle, message)
     }
 
     func close() {
