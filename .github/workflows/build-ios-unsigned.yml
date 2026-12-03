@@ -9,7 +9,7 @@ name: Build unsigned IPA
 
 on:
   push:
-    branches: [main, master]
+    # branches: [main, master]
     tags: ["v*"]
     paths-ignore:
       - "**.md"
