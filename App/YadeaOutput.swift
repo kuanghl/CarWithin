@@ -163,7 +163,6 @@ final class YadeaOutput {
         private var lastTransientUDPLog = -Double.infinity
         private var status = ""
 
-        private static let retryWindowSeconds: TimeInterval = 180
         private static let stableSeconds: TimeInterval = 10
         private static let healthCheckInterval: TimeInterval = 0.2
 
@@ -212,7 +211,6 @@ final class YadeaOutput {
             report(CWL("正在连接雅迪仪表…"))
             DispatchQueue.global(qos: .userInitiated).async { [self] in
                 var retryAttempt = 0
-                var retryWindowStarted: TimeInterval?
 
                 while active {
                     let endpoint = endpointProvider()
@@ -275,7 +273,6 @@ final class YadeaOutput {
                                 }
                                 if retryAttempt > 0, now - connectedAt >= Self.stableSeconds {
                                     retryAttempt = 0
-                                    retryWindowStarted = nil
                                 }
 
                                 let snapshot = lock.withLock {
@@ -364,7 +361,6 @@ final class YadeaOutput {
                     guard active else { break }
                     if manualReconnect {
                         retryAttempt = 0
-                        retryWindowStarted = nil
                         report(CWL("正在重新连接雅迪仪表…"))
                         continue
                     }
@@ -373,18 +369,7 @@ final class YadeaOutput {
                     let now = ProcessInfo.processInfo.systemUptime
                     if connected, now - connectedAt >= Self.stableSeconds {
                         retryAttempt = 0
-                        retryWindowStarted = nil
                     }
-                    let windowStart = retryWindowStarted ?? now
-                    retryWindowStarted = windowStart
-                    if now - windowStart >= Self.retryWindowSeconds {
-                        let message = CWL("雅迪持续重连超过 3 分钟仍失败，请检查仪表 Wi-Fi 或点「立即重连仪表」：{1}",
-                                          [error.localizedDescription])
-                        onLog(message)
-                        report(message)
-                        break
-                    }
-
                     retryAttempt += 1
                     let delay: Int = retryAttempt <= 1 ? 1 : retryAttempt == 2 ? 2 : retryAttempt == 3 ? 4 : 5
                     if retryAttempt <= 3 || retryAttempt % 6 == 0 {
@@ -399,7 +384,6 @@ final class YadeaOutput {
                     if sleepResult == .cancelled { break }
                     if sleepResult == .manualRetry {
                         retryAttempt = 0
-                        retryWindowStarted = nil
                         report(CWL("正在重新连接雅迪仪表…"))
                     } else {
                         report(CWL("正在重连雅迪仪表（第 {1} 次）…", [String(retryAttempt)]))

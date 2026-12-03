@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 
 /// Keeps CarWithin running after the user leaves the app or locks the phone.
 ///
@@ -24,6 +25,7 @@ final class BackgroundKeepAlive {
     private var observers: [NSObjectProtocol] = []
     private var watchdog: Timer?
     private var restarts = 0
+    private var watchdogTicks = 0
     private(set) var isRunning = false
     var onLog: ((String) -> Void)?
 
@@ -46,7 +48,11 @@ final class BackgroundKeepAlive {
         observers = [
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
                 guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                      AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+                      let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+                if type == .began {
+                    self?.onLog?(CWL("后台保持：音频中断开始"))
+                    return
+                }
                 // Resume whether or not iOS sets shouldResume: staying silent means being suspended.
                 self?.revive(reason: CWL("音频中断结束"))
             },
@@ -61,9 +67,27 @@ final class BackgroundKeepAlive {
             }
         ]
         // Catches every other way the player can be stopped (session deactivated, category change).
+        // A player can keep reporting isPlaying after the shared session was deactivated; checking
+        // isActive is what keeps the app from being suspended with no audible error.
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
-            guard let self, self.isRunning, self.player?.isPlaying != true else { return }
-            self.revive(reason: CWL("检测到静音播放已停止"))
+            guard let self, self.isRunning else { return }
+            self.watchdogTicks += 1
+            let session = AVAudioSession.sharedInstance()
+            if !session.isActive {
+                self.revive(reason: CWL("音频会话失效"))
+                return
+            }
+            if session.category != .playback && session.category != .playAndRecord {
+                self.revive(reason: CWL("音频类别变化"))
+                return
+            }
+            if self.player?.isPlaying != true {
+                self.revive(reason: CWL("静音播放停止"))
+                return
+            }
+            if self.watchdogTicks % 30 == 0 {
+                self.onLog?(CWL("后台保持状态：音频会话正常，静音播放中"))
+            }
         }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
@@ -111,7 +135,7 @@ final class BackgroundKeepAlive {
             try session.setActive(true)
             let player = try player ?? AVAudioPlayer(data: Self.silentWAV)
             player.numberOfLoops = -1
-            player.volume = 0
+            player.volume = 1
             self.player = player
             guard player.play() else {
                 self.player = nil
@@ -127,9 +151,11 @@ final class BackgroundKeepAlive {
         }
     }
 
-    /// One second of 8 kHz mono 16-bit silence.
+    /// One second of 8 kHz mono 16-bit near-silence: a 20 Hz tone at one LSB (~-90 dBFS).
+    /// Digital all-zero samples and volume 0 can be treated as no playback by the system;
+    /// a tiny non-zero signal keeps the audio session rendering without audible output.
     private static let silentWAV: Data = {
-        let rate: UInt32 = 8_000, samples = rate
+        let rate: UInt32 = 8_000, samples = Int(rate)
         let dataBytes = samples * 2
         var wav = Data()
         func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { wav.append(contentsOf: $0) } }
@@ -137,7 +163,10 @@ final class BackgroundKeepAlive {
         wav.append(contentsOf: Array("RIFF".utf8)); u32(36 + dataBytes); wav.append(contentsOf: Array("WAVE".utf8))
         wav.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
         wav.append(contentsOf: Array("data".utf8)); u32(dataBytes)
-        wav.append(Data(count: Int(dataBytes)))
+        for index in 0..<samples {
+            let value = Int16((sin(2 * Double.pi * 20 * Double(index) / Double(rate))).rounded())
+            withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) }
+        }
         return wav
     }()
 
