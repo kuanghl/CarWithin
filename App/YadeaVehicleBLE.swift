@@ -30,6 +30,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
     @Published private(set) var authenticated = false
     @Published private(set) var notifications: [String] = []
     @Published private(set) var savedKeyHex = ""
+    @Published private(set) var captureCount = 0
 
     var onLog: ((String) -> Void)?
     var onAuthenticated: (() -> Void)?
@@ -43,6 +44,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
     private var authIndex = 0
     private var authInFlight = false
     private var wroteAuth = false
+    private var captureLines: [String] = []
 
     override init() {
         super.init()
@@ -63,6 +65,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
         devices = []; known = [:]
         scanning = true
         status = CWL("正在扫描附近的蓝牙车辆…")
+        capture("SCAN_START")
         central.scanForPeripherals(withServices: nil,
                                    options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
     }
@@ -82,6 +85,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
         authenticated = false
         notifications = []
         status = CWL("正在连接 {1}…", [device.name])
+        capture("CONNECT", [("id", device.id.uuidString), ("name", device.name)])
         central.connect(peripheral, options: nil)
     }
 
@@ -112,6 +116,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
         }
         if let id = target?.identifier { YadeaBLEKeyStore.save(key, for: id) }
         savedKeyHex = key.map { String(format: "%02X", $0) }.joined()
+        capture("AUTH_START", [("keyLen", String(key.count)), ("init", initial.map { String(format: "%02X", $0) }.joined())])
 
         wroteAuth = true
         authenticated = false
@@ -155,6 +160,8 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
         authInFlight = true
         let type = writeType(characteristic)
         peripheral.writeValue(frame, for: characteristic, type: type)
+        let redacted = authIndex == 2 ? "KEY(14B)" : frame.map { String(format: "%02X", $0) }.joined()
+        capture("TX", [("uuid", characteristic.uuid.uuidString), ("len", String(frame.count)), ("data", redacted)])
         onLog?(CWL("雅迪 BLE 认证帧 {1}/{2}：{3}", [
             String(authIndex), String(authFrames.count),
             frame.map { String(format: "%02X", $0) }.joined()
@@ -182,6 +189,7 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
         let hex = data.map { String(format: "%02X", $0) }.joined()
         notifications.insert(hex, at: 0)
         if notifications.count > 30 { notifications.removeLast() }
+        capture("RX", [("uuid", notifyCharacteristic?.uuid.uuidString ?? ""), ("len", String(data.count)), ("data", hex)])
         onLog?(CWL("雅迪 BLE 通知：{1}", [hex]))
         if wroteAuth && !authenticated {
             authenticated = true
@@ -189,10 +197,41 @@ final class YadeaVehicleConnection: NSObject, ObservableObject {
             onAuthenticated?()
         }
     }
+
+    var captureText: String { captureLines.joined(separator: "\n") }
+
+    func clearCapture() {
+        captureLines.removeAll()
+        captureCount = 0
+    }
+
+    func exportCapture() -> URL? {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+            .replacingOccurrences(of: ":", with: "-")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("yadea-ble-capture-\(stamp).txt")
+        let header = "# CarWithin Yadea BLE capture\n# This is CarWithin's own CoreBluetooth session, not the Yadea SmartMoto app's traffic.\n"
+        do {
+            try (header + captureText + "\n").write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            onLog?(CWL("导出雅迪 BLE 抓包失败：{1}", [error.localizedDescription]))
+            return nil
+        }
+    }
+
+    private func capture(_ event: String, _ fields: [(String, String)] = []) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        let body = fields.map { "\($0.0)=\($0.1)" }.joined(separator: "|")
+        captureLines.append("YADEA_CAP|\(stamp)|\(event)|\(body)")
+        if captureLines.count > 5_000 { captureLines.removeFirst(1_000) }
+        captureCount = captureLines.count
+    }
 }
 
 extension YadeaVehicleConnection: @preconcurrency CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        capture("STATE", [("state", String(describing: central.state.rawValue))])
         switch central.state {
         case .poweredOn:
             if scanning { startScan() }
@@ -214,6 +253,13 @@ extension YadeaVehicleConnection: @preconcurrency CBCentralManagerDelegate {
             ?? CWL("未命名设备")
         known[peripheral.identifier] = peripheral
         let item = Device(id: peripheral.identifier, name: name, rssi: RSSI.intValue)
+        capture("ADV", [
+            ("id", peripheral.identifier.uuidString),
+            ("name", name),
+            ("rssi", String(RSSI.intValue)),
+            ("services", (advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID])?.map(\.uuidString).joined(separator: ",") ?? ""),
+            ("manufacturer", (advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data)?.map { String(format: "%02X", $0) }.joined() ?? "")
+        ])
         if let index = devices.firstIndex(where: { $0.id == item.id }) {
             devices[index] = item
         } else {
@@ -225,6 +271,7 @@ extension YadeaVehicleConnection: @preconcurrency CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         status = CWL("蓝牙已连接，正在发现服务…")
         connectedName = peripheral.name
+        capture("CONNECTED", [("name", peripheral.name ?? "")])
         peripheral.discoverServices([YadeaVehicleConnection.serviceUUID])
         // Some firmware exposes the auth characteristic outside the NUS service.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self, weak peripheral] in
@@ -247,6 +294,7 @@ extension YadeaVehicleConnection: @preconcurrency CBCentralManagerDelegate {
             notifyCharacteristic = nil
             authenticated = false
             status = CWL("雅迪蓝牙已断开")
+            capture("DISCONNECTED", [("error", error?.localizedDescription ?? "")])
         }
     }
 }
@@ -256,6 +304,7 @@ extension YadeaVehicleConnection: @preconcurrency CBPeripheralDelegate {
         if let error {
             status = CWL("发现服务失败：{1}", [error.localizedDescription]); return
         }
+        capture("SERVICES", [("uuids", (peripheral.services ?? []).map(\.uuid.uuidString).joined(separator: ","))])
         for service in peripheral.services ?? [] {
             peripheral.discoverCharacteristics(nil, for: service)
         }
@@ -266,6 +315,11 @@ extension YadeaVehicleConnection: @preconcurrency CBPeripheralDelegate {
             status = CWL("发现特征失败：{1}", [error.localizedDescription]); return
         }
         for characteristic in service.characteristics ?? [] {
+            capture("CHARACTERISTIC", [
+                ("service", service.uuid.uuidString),
+                ("uuid", characteristic.uuid.uuidString),
+                ("props", String(characteristic.properties.rawValue))
+            ])
             if characteristic.uuid == YadeaVehicleConnection.notifyUUID {
                 notifyCharacteristic = characteristic
                 peripheral.setNotifyValue(true, for: characteristic)
@@ -302,6 +356,7 @@ extension YadeaVehicleConnection: @preconcurrency CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        capture("TX_DONE", [("uuid", characteristic.uuid.uuidString), ("error", error?.localizedDescription ?? "")])
         if let error {
             status = CWL("蓝牙写入失败：{1}", [error.localizedDescription])
             authInFlight = false

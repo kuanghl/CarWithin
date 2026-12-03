@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Experimental Yadea vehicle BLE pairing page. It is pushed from the Yadea
 /// output settings, mirroring the Ninebot vehicle pairing entry.
@@ -8,6 +9,8 @@ struct YadeaVehiclePairingView: View {
     @State private var initHex = ""
     @State private var customHex = ""
     @State private var error: String?
+    @State private var shareURL: URL?
+    @State private var showingShare = false
     @AppStorage("yadeaBLEAutoStart") private var autoStart = false
 
     var body: some View {
@@ -110,6 +113,27 @@ struct YadeaVehiclePairingView: View {
             }
 
             Section {
+                LabeledContent(CWL("抓包条数"), value: String(connection.captureCount))
+                Button {
+                    if let url = connection.exportCapture() {
+                        shareURL = url
+                        showingShare = true
+                    }
+                } label: {
+                    Label(CWL("导出蓝牙抓包"), systemImage: "square.and.arrow.up")
+                }
+                Button(role: .destructive) {
+                    connection.clearCapture()
+                } label: {
+                    Label(CWL("清空抓包"), systemImage: "trash")
+                }
+            } header: {
+                Text(CWL("抓包"))
+            } footer: {
+                Text(CWL("导出的是 CarWithin 自己的 CoreBluetooth 连接（服务、特征、写入、通知），不包含雅迪智行 App 的蓝牙流量；iOS 不允许读取其他 App 的 BLE 数据。认证 KEY 帧会以 KEY(14B) 隐藏。"))
+            }
+
+            Section {
                 Toggle(CWL("认证成功后自动启动雅迪投屏"), isOn: $autoStart)
             } footer: {
                 Text(CWL("仅当当前输出为雅迪 5/6/7 寸且未在投屏时生效。iPhone 仍需先加入仪表 Wi-Fi。"))
@@ -119,6 +143,11 @@ struct YadeaVehiclePairingView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { keyHex = connection.savedKeyHex }
         .onChange(of: connection.savedKeyHex) { value in keyHex = value }
+        .sheet(isPresented: $showingShare) {
+            if let shareURL {
+                ShareSheet(items: [shareURL])
+            }
+        }
         .alert(CWL("蓝牙操作失败"), isPresented: Binding(
             get: { error != nil },
             set: { if !$0 { error = nil } }
@@ -128,4 +157,14 @@ struct YadeaVehiclePairingView: View {
             Text(error ?? "")
         }
     }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
