@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文**
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.8)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.9)
 
 CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可以直接在 iPhone 上用导航、音乐等 CarPlay 应用，也可以把画面送到同一局域网的车机浏览器、平板、电脑或另一台手机。浏览器接收支持触控回传。
 
@@ -12,8 +12,8 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ### iPhone / iPad
 
-- [从 GitHub Releases 下载](https://github.com/xmz28/CarWithin/releases/tag/v1.0.8)。当前版本为 **1.0.8（构建 20）**。
-- 下载 `CarWithin-1.0.8-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
+- [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.9)。当前版本为 **1.0.9（构建 21）**。
+- 下载 `CarWithin-1.0.9-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
 - 最低安装目标为 iOS/iPadOS 16.0，arm64；iOS 15 不支持安装。安装目标降低不等于所有旧系统均已实测，iOS 16.x 的本机 CarPlay、声音和后台行为仍需对应设备验证。实际可用性取决于设备、系统版本和签名方式。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证。
 - 维护者发布：推送 `v*` 标签（如 `git tag v1.0.9 && git push origin v1.0.9`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
 
@@ -22,6 +22,14 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 [下载 Android 1.0.7 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.7/CarWithin-Android-1.0.7.apk) · [Android 发布说明](https://github.com/xmz28/CarWithin/releases/tag/android-v1.0.7) · [安装与仪表兼容说明](android/README.md)
 
 Android 版要求 Android 8.0 或更新版本。同机 CarLife 需要兼容的系统车联组件。1.0.7（构建 3）新增九号 4.3 寸蓝牙配对、自动唤醒导航和按仪表设置显示区域。九号 4.3 寸已在 Redmi K30 5G 与一台实车仪表上验证配对、唤醒与投屏。 [Android 1.0.7 对应源码](https://github.com/xmz28/CarWithin/tree/android-v1.0.7/android)
+
+## 1.0.9 更新
+
+- **雅迪 5/6/7 寸仪表（实验）**：新增 TCP 8888 / UDP 8889 投屏、自动协商分辨率、断线重连、自动启动、锁屏恢复和 BMS 卡片叠加。
+- **雅迪 BLE 整车遥测**：扫描车辆、推算热点密码，读取电量、车速、电压、电流、温度、续航和里程，支持 CSV 导出。
+- **雅迪屏幕镜像直投**：使用 ReplayKit 把高德/百度电动车导航送到仪表，并新增安全区避让预设。
+- **雅迪壁纸上传**：保留壁纸上传入口，协议独立维护。
+- 雅迪投屏、BLE 遥测和 ReplayKit 镜像移植自 [`korzhao/CarWithin`](https://github.com/korzhao/CarWithin) 的 `main` 分支 `56da6a343cc3617339a135ab5642edbcfdf73a88`。
 
 ## 1.0.8 更新
 

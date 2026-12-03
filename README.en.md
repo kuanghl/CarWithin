@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.0.8)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.9)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -12,8 +12,8 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/xmz28/CarWithin/releases/tag/v1.0.8). The current version is **1.0.8 (build 20)**.
-- Download `CarWithin-1.0.8-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.9). The current version is **1.0.9 (build 21)**.
+- Download `CarWithin-1.0.9-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 - Maintainer release: push a `v*` tag (for example `git tag v1.0.9 && git push origin v1.0.9`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
@@ -22,6 +22,14 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 [Download the Android 1.0.7 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.7/CarWithin-Android-1.0.7.apk) · [Android release notes](https://github.com/xmz28/CarWithin/releases/tag/android-v1.0.7) · [Setup and supported dashboards](android/README.en.md)
 
 The Android app requires Android 8.0 or newer and a compatible system CarLife component for same-phone CarLife. Version 1.0.7 (build 3) adds Ninebot 4.3-inch BLE pairing, automatic navigation startup, and per-dashboard display margins. Pairing, wake-up, and projection were verified on a Redmi K30 5G and one Ninebot 4.3-inch dashboard. [Android 1.0.7 source](https://github.com/xmz28/CarWithin/tree/android-v1.0.7/android)
+
+## What’s new in 1.0.9
+
+- **Yadea 5/6/7-inch displays (experimental):** TCP 8888 / UDP 8889 projection with negotiated resolution, reconnect, auto-start, lock-screen recovery and BMS card overlay.
+- **Yadea BLE telemetry:** scan the vehicle, derive the hotspot password, read charge level, speed, voltage, current, temperature, range and odometer, and export CSV.
+- **Yadea screen mirroring:** send AMap/Baidu e-bike navigation to the dashboard with ReplayKit, plus a safe-area preset.
+- **Yadea wallpaper upload:** retained with its own protocol module.
+- Yadea projection, BLE telemetry and ReplayKit mirroring are ported from [`korzhao/CarWithin`](https://github.com/korzhao/CarWithin) branch `main` at `56da6a343cc3617339a135ab5642edbcfdf73a88`.
 
 ## What’s new in 1.0.8
 
