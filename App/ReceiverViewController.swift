@@ -1897,7 +1897,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 self.sameDevice.start(configuration: live, identity: identity)
             }
             prepareExternalOutput(configuration: config)
-            receiver.start(configuration: config, identity: identity, preferredViewer: primaryViewer)
+            receiver.start(configuration: config, identity: identity,
+                           advertiseService: outputMode == .airPlay,
+                           preferredViewer: primaryViewer)
             beginVehicleProjection()
             watchStartupAddress(address)
             return

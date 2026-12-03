@@ -55,6 +55,9 @@ final class NativeReceiver {
     private var generation = UUID()
     private var usesKoveVideoLifecycle = false
     private var airPlayIdentity: AirPlayCredentials?
+    /// Local CarPlay does not need AirPlay/Bonjour discovery; advertising the
+    /// same port as the control listener can confuse iOS (upstream issue #11).
+    private var advertisesAirPlayService = true
     private let videoOutput = VideoOutputServer()
     private let carLife = CarLifeOutput()
     private let zeeho = ZeehoOutput()
@@ -107,11 +110,12 @@ final class NativeReceiver {
     }
 
     func start(configuration: ReceiverConfiguration, identity: AccessoryIdentity, advertise: Bool = true,
-               preferredViewer: UUID? = nil) {
+               advertiseService: Bool = true, preferredViewer: UUID? = nil) {
         let listening = onListening
         queue.async { [weak self] in
             guard let self else { return }
             self.stopOnQueue()
+            self.advertisesAirPlayService = advertiseService
             self.usesKoveVideoLifecycle = configuration.motorcycleProfile?.transport == .kove450RRH264
             self.videoOutput.onLog = { [weak self] in self?.log($0) }
             self.videoOutput.onAirPlayReady = { [weak self] id in
@@ -284,7 +288,7 @@ final class NativeReceiver {
         let generation = self.generation
         do {
             let candidate = try NWListener(using: .tcp, on: port.flatMap(NWEndpoint.Port.init(rawValue:)) ?? .any)
-            if let airPlayIdentity {
+            if let airPlayIdentity, advertisesAirPlayService {
                 let features = CarPlayInfo.features(audio: configuration.audioEnabled)
                 let txt: [String: String] = ["deviceid": configuration.deviceID,
                     "features": String(format: "0x%x,0x%x", UInt32(truncatingIfNeeded: features), UInt32(truncatingIfNeeded: features >> 32)),
@@ -300,7 +304,7 @@ final class NativeReceiver {
                 case .ready:
                     guard let actualPort = candidate.port?.rawValue else { self.fail(CWL("监听器未获得端口")); return }
                     self.log(CWL("原生 RTSP 监听器已在端口 {1} 就绪", [String(describing: actualPort)]))
-                    let advertiseDiscovery = self.airPlayIdentity != nil
+                    let advertiseDiscovery = advertisesAirPlayService && self.airPlayIdentity != nil
                     DispatchQueue.main.async { [weak self] in
                         guard let self else { return }
                         if advertiseDiscovery {
