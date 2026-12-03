@@ -3,6 +3,9 @@
 import pathlib, hashlib, json, os, plistlib, subprocess
 root = pathlib.Path(__file__).resolve().parents[1]
 project = root / 'TDSCarKit.xcodeproj'; project.mkdir(exist_ok=True)
+app_info = plistlib.load((root / 'App/Info.plist').open('rb'))
+marketing_version = str(app_info.get('CFBundleShortVersionString', '1.0.0'))
+build_version = str(app_info.get('CFBundleVersion', '1'))
 # Keep local signing choices when regenerating an existing project. Explicit environment
 # overrides also allow fresh checkouts to be configured without editing generated files.
 local_settings = {}
@@ -102,6 +105,7 @@ add('broadcast-frameworks', 'isa = PBXFrameworksBuildPhase; buildActionMask = 21
 add('broadcast-resources', 'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
 common = {
 'PRODUCT_NAME':'TDSCarKit', 'PRODUCT_BUNDLE_IDENTIFIER':'local.tds.carkit', 'SWIFT_VERSION':'5.0',
+'MARKETING_VERSION': marketing_version, 'CURRENT_PROJECT_VERSION': build_version,
 'IPHONEOS_DEPLOYMENT_TARGET':'16.0', 'MACOSX_DEPLOYMENT_TARGET':'13.3', 'TARGETED_DEVICE_FAMILY':'1,2',
 'SDKROOT':'iphoneos','SUPPORTED_PLATFORMS':'iphoneos iphonesimulator macosx', 'SUPPORTS_MACCATALYST':'YES',
 'SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD':'YES', 'DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER':'NO',
@@ -114,6 +118,7 @@ common = {
 }
 broadcast_common = {
 'PRODUCT_NAME':'TDSCarKitBroadcast', 'SWIFT_VERSION':'5.0',
+'MARKETING_VERSION': marketing_version, 'CURRENT_PROJECT_VERSION': build_version,
 'IPHONEOS_DEPLOYMENT_TARGET':'16.0', 'TARGETED_DEVICE_FAMILY':'1,2',
 'SDKROOT':'iphoneos', 'SUPPORTED_PLATFORMS':'iphoneos iphonesimulator',
 'INFOPLIST_FILE':'BroadcastExtension/Info.plist', 'GENERATE_INFOPLIST_FILE':'NO',
@@ -137,7 +142,7 @@ for scope in ['project','target','broadcast']:
         else:
             settings = dict(broadcast_common)
             app_bundle_id = os.environ.get('TDS_BUNDLE_IDENTIFIER', local_settings.get(name, {}).get('PRODUCT_BUNDLE_IDENTIFIER', common['PRODUCT_BUNDLE_IDENTIFIER']))
-            settings['PRODUCT_BUNDLE_IDENTIFIER'] = f'{app_bundle_id}.Broadcast'
+            settings['PRODUCT_BUNDLE_IDENTIFIER'] = f'{app_bundle_id}.TDSCarKitBroadcast'
             team = os.environ.get('TDS_DEVELOPMENT_TEAM', local_settings.get(name, {}).get('DEVELOPMENT_TEAM'))
             if team is not None: settings['DEVELOPMENT_TEAM'] = team
             settings.update({'SWIFT_OPTIMIZATION_LEVEL':'-O','DEBUG_INFORMATION_FORMAT':'dwarf','SWIFT_ACTIVE_COMPILATION_CONDITIONS':'DEBUG' if name=='Debug' else ''})
