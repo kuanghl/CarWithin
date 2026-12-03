@@ -250,6 +250,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let ninebotQuickRePairButton = UIButton(type: .system)
     private let ninebotVehicleStatus = UILabel()
     private var ninebotVehicleObservation: AnyCancellable?
+    private var yadeaVehicle: YadeaVehicleConnection?
+    private var yadeaVehicleObservation: AnyCancellable?
     private var requestedVehicleProjection = false
     private var activeNinebotAddressField: UITextField { outputMode == .ninebot43 ? ninebot43AddressField : ninebotAddressField }
     private var offersNinebotVehicleAutoWake: Bool {
@@ -2886,6 +2888,12 @@ extension ReceiverViewController {
         saveHeadUnitOutput()
         refreshNetworkSummary(); refreshVideoOutputSummary(); updateVideoAspect()
         updatePictureInPicturePolicy()
+        if yadeaVehicle?.authenticated == true,
+           UserDefaults.standard.bool(forKey: "yadeaBLEAutoStart"),
+           !running, !waitingForNetwork, isYadeaMode {
+            log(CWL("雅迪蓝牙已认证，自动启动雅迪投屏"))
+            toggleReceiver()
+        }
     }
 
     private var editingLockedFooter: String? { running ? CWL("CarPlay 运行中，停止后才能修改这些设置。") : nil }
@@ -2899,6 +2907,29 @@ extension ReceiverViewController {
             connection: ninebotVehicle, locked: running || waitingForNetwork
         ))
         controller.title = CWL("车辆配对")
+        controller.navigationItem.largeTitleDisplayMode = .never
+        return controller
+    }
+
+    private func yadeaVehiclePage() -> UIViewController {
+        let connection = yadeaVehicle ?? {
+            let created = YadeaVehicleConnection()
+            created.onLog = { [weak self] in self?.log($0) }
+            yadeaVehicle = created
+            yadeaVehicleObservation = created.$authenticated
+                .removeDuplicates()
+                .sink { [weak self] authenticated in
+                    guard let self, authenticated,
+                          UserDefaults.standard.bool(forKey: "yadeaBLEAutoStart"),
+                          !self.running, !self.waitingForNetwork, self.isYadeaMode,
+                          self.presentedViewController == nil else { return }
+                    self.log(CWL("雅迪蓝牙已认证，自动启动雅迪投屏"))
+                    self.toggleReceiver()
+                }
+            return created
+        }()
+        let controller = UIHostingController(rootView: YadeaVehiclePairingView(connection: connection))
+        controller.title = CWL("雅迪蓝牙车辆")
         controller.navigationItem.largeTitleDisplayMode = .never
         return controller
     }
@@ -3555,6 +3586,24 @@ extension ReceiverViewController {
                         .info(CWL("连接方式"), "TCP 8888 · UDP 8889 · JPEG · 10 FPS"),
                         .info(CWL("画面规格"), CWL("跟随仪表 0x20 握手上报")),
                         .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
+                        .action(CWL("测试仪表 TCP 8888"), icon: ("network", .systemBlue)) { [unowned self] in
+                            let address = (self.yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                            let host = address.isEmpty ? YadeaProtocol.defaultAddress : address
+                            self.yadeaStatus.text = CWL("正在测试 {1}:8888…", [host])
+                            YadeaInstrumentProbe.check(host: host) { [weak self] result in
+                                guard let self else { return }
+                                switch result {
+                                case .success(let message):
+                                    self.yadeaStatus.text = message
+                                case .failure(let error):
+                                    self.yadeaStatus.text = CWL("TCP 8888 连接失败：{1}", [error.localizedDescription])
+                                }
+                            }
+                        },
+                        .page(CWL("蓝牙车辆（实验）"), icon: ("antenna.radiowaves.left.and.right", .systemBlue), detail: { [unowned self] in
+                            guard let vehicle = self.yadeaVehicle else { return CWL("未连接") }
+                            return vehicle.authenticated ? CWL("已认证") : (vehicle.connectedName ?? CWL("未连接"))
+                        }) { [unowned self] in self.yadeaVehiclePage() },
                         .action(CWL("上传仪表壁纸"), icon: ("photo", .systemBlue)) { [unowned self] in
                             let address = (self.yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                             let controller = YadeaWallpaperViewController(address: address.isEmpty ? YadeaProtocol.defaultAddress : address)
