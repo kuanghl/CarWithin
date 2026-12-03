@@ -263,6 +263,8 @@ final class YadeaOutput {
                         var droppedFrames = 0
                         var totalBytes = 0
                         var maxBytes = 0
+                        var congestionUntil: TimeInterval = 0
+                        var lastCongestionLog = -Double.infinity
 
                         while active {
                             let shouldContinue = try autoreleasepool { () throws -> Bool in
@@ -284,14 +286,16 @@ final class YadeaOutput {
                                     return true
                                 }
 
+                                let congested = now < congestionUntil
+                                let effectiveInterval = congested ? frameInterval * 2 : frameInterval
                                 let targetTime = nextFrame ?? now
                                 let remaining = targetTime - now
                                 if remaining > 0 {
                                     Thread.sleep(forTimeInterval: min(remaining, 0.015))
                                     return true
                                 }
-                                var upcoming = targetTime + frameInterval
-                                if upcoming < now - frameInterval {
+                                var upcoming = targetTime + effectiveInterval
+                                if upcoming < now - effectiveInterval {
                                     upcoming = now
                                 }
                                 nextFrame = upcoming
@@ -304,8 +308,10 @@ final class YadeaOutput {
                                     bmsChanged = true
                                 }
                                 let needsRefresh = snapshot.frameID != lastEncodedFrameID || bmsChanged
+                                let byteLimit = congested ? min(YadeaProtocol.imageHardLimit, 56 * 1_024)
+                                                          : YadeaProtocol.imageHardLimit
                                 guard let jpeg = canvas.boundedJPEG(frame, in: bounds, refresh: needsRefresh,
-                                                                    byteLimit: YadeaProtocol.imageHardLimit,
+                                                                    byteLimit: byteLimit,
                                                                     qualities: qualities) else {
                                     droppedFrames += 1
                                     return true
@@ -317,14 +323,21 @@ final class YadeaOutput {
                                     sentFrames += 1
                                     totalBytes += jpeg.count
                                     maxBytes = max(maxBytes, jpeg.count)
+                                    if congestionUntil > 0, now >= congestionUntil {
+                                        congestionUntil = 0
+                                        onLog(CWL("雅迪 Wi-Fi 已恢复，回到正常码率和帧率"))
+                                    }
                                     report(CWL("正在投屏 · {1}×{2} · JPEG · {3} FPS",
                                                [String(display.width), String(display.height), String(display.fps)]))
                                 } catch let error as NinebotSocketError where error.isTransient {
                                     droppedFrames += 1
                                     let t = ProcessInfo.processInfo.systemUptime
+                                    // Like the Ninebot JPEG path, back off instead of hammering a
+                                    // Wi-Fi link that is already dropping datagrams.
+                                    congestionUntil = max(congestionUntil, t + 3)
                                     if t - lastTransientUDPLog >= 5 {
                                         lastTransientUDPLog = t
-                                        onLog(CWL("雅迪 UDP 发送缓冲区繁忙，已跳过一帧：{1}", [error.localizedDescription]))
+                                        onLog(CWL("雅迪 Wi-Fi 拥塞，临时降到 5 FPS / 56 KiB：{1}", [error.localizedDescription]))
                                     }
                                 }
 

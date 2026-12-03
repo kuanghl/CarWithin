@@ -297,6 +297,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaVideoPortField = UITextField()
     private let yadeaPausePreviewSwitch = UISwitch()
     private let yadeaAutoStartSwitch = UISwitch()
+    private let yadeaBLEKeepAliveSwitch = UISwitch()
     private let yadeaMirrorBridge = YadeaMirrorBridgeServer()
     private let yadeaBLE = YadeaVehicleBLEClient()
     private var yadeaBLEObserverToken: UUID?
@@ -2336,6 +2337,15 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         UserDefaults.standard.set(yadeaPausePreviewSwitch.isOn, forKey: "yadeaPauseLocalPreviewWhenInactive")
         updatePictureInPicturePolicy()
     }
+    @objc private func yadeaBLEKeepAliveChanged() {
+        UserDefaults.standard.set(yadeaBLEKeepAliveSwitch.isOn, forKey: "yadeaBLEKeepAlive")
+    }
+    private func startYadeaBLEKeepAliveIfNeeded() {
+        guard (UserDefaults.standard.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true),
+              yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
+        log(CWL("雅迪投屏启动：连接车辆蓝牙以保持后台与遥测"))
+        yadeaBLE.reconnectSaved()
+    }
     private func syncYadeaMirrorBridgeConfig() {
         let target = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let tcpPort = UInt16((yadeaControlPortField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
@@ -2821,6 +2831,8 @@ extension ReceiverViewController {
         yadeaPausePreviewSwitch.addTarget(self, action: #selector(yadeaPausePreviewChanged), for: .valueChanged)
         yadeaAutoStartSwitch.isOn = instrumentAutoStartSwitch.isOn
         yadeaAutoStartSwitch.addTarget(self, action: #selector(yadeaAutoStartChanged), for: .valueChanged)
+        yadeaBLEKeepAliveSwitch.isOn = defaults.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true
+        yadeaBLEKeepAliveSwitch.addTarget(self, action: #selector(yadeaBLEKeepAliveChanged), for: .valueChanged)
         let savedMirrorFraming = defaults.string(forKey: "yadeaMirrorFraming").flatMap(YadeaMirrorFraming.init(rawValue:)) ?? .portraitTopCrop
         yadeaMirrorFramingControl.selectedSegmentIndex = YadeaMirrorFraming.allCases.firstIndex(of: savedMirrorFraming) ?? 1
         yadeaMirrorFramingControl.addTarget(self, action: #selector(yadeaMirrorFramingChanged), for: .valueChanged)
@@ -3970,6 +3982,7 @@ extension ReceiverViewController {
         if configuration.yadeaAddress != nil {
             yadeaRetryButton.isHidden = false
             updateYadeaStatus(CWL("正在连接雅迪仪表…"))
+            startYadeaBLEKeepAliveIfNeeded()
         }
         if configuration.zxmotoAddress != nil { updateZxMotoStatus(CWL("正在连接 ZxMoto 仪表…")) }
         if configuration.carLifeEnabled {
@@ -4137,6 +4150,7 @@ extension ReceiverViewController {
                     return area.isFull ? CWL("全屏") : (area.safeAreaOnly ? CWL("全屏避让") : CWL("黑边裁切"))
                 }) { [unowned self] in self.viewAreaPage() },
                 .control(CWL("后台暂停手机预览"), icon: ("battery.100.bolt", .systemGreen), yadeaPausePreviewSwitch),
+                .control(CWL("投屏时保持车辆蓝牙连接（后台保活 / 遥测）"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLEKeepAliveSwitch),
                 .control(CWL("连上仪表 Wi-Fi 自动启动"), icon: ("bolt.car.fill", .systemOrange), yadeaAutoStartSwitch)
             ]),
             SettingsSection(CWL("屏幕镜像直投（高德/百度电动车路线）"), footer: CWL("解决 Apple CarPlay 没有两轮车路线的问题：点首页雅迪卡片的「屏幕镜像直投」，或在控制中心长按「屏幕录制 → CarWithin 雅迪投屏」开始直播，再切到高德/百度地图电动车模式即可。推荐横屏导航，或使用「竖屏导航裁切」保留顶部转向条并放大地图。注意：屏幕镜像需保持手机亮屏（可调低亮度省电），如需锁屏熄屏导航请用 CarPlay 模式。"), [
