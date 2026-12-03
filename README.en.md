@@ -15,6 +15,7 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - [Download from GitHub Releases](https://github.com/xmz28/CarWithin/releases/tag/v1.0.8). The current version is **1.0.8 (build 20)**.
 - Download `CarWithin-1.0.8-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
+- Maintainer release: pushing a `v*` tag triggers GitHub Actions, creates a matching Release, and uploads `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -164,6 +165,19 @@ This mode targets the **TL-DASH-V2** instrument display. Other models and firmwa
 The instrument receives 480×272 video at up to 20 FPS. Audio uses the iPhone's current speaker or Bluetooth route. The instrument does not send touch input back; operate CarPlay on the iPhone. Matching display parameters are applied automatically; switching to another output restores its previous settings.
 
 Video and recovery after locking the iPhone have been confirmed on one instrument. If locking invalidates the decoder, CarWithin rebuilds it from a keyframe and resumes; a brief pause may occur. Extended playback, repeated locking, network-loss recovery, and other instruments have not all been verified.
+
+### Yadea 5/6/7-inch displays (experimental)
+
+For Yadea dashboards that use the TCP 8888 control handshake and UDP 8889 JPEG stream (reference minimum firmware: 5-inch ≥ 1.44, 6-inch ≥ 1.28, 7-inch ≥ 1.94):
+
+1. iOS does not expose Wi-Fi Direct. Join the `YD…ICM` dashboard hotspot in Settings first, then save the same network in Wi-Fi and network. If you do not know the password, use Output settings → Derive Yadea hotspot and password with the vehicle Bluetooth MAC.
+2. Select Yadea 5/6/7-inch under Current output. The default address is `192.168.7.1`; leaving it blank tries `.1` on the local subnet. Control port is `8888` and video port is `8889`.
+3. Start CarPlay in CarWithin after opening projection on the dashboard. Resolution and frame rate are negotiated during the handshake (falling back to 800×480 at 10 FPS), with reconnect, auto-start, lock-screen recovery and BMS card overlay.
+4. **BLE vehicle telemetry:** scan the vehicle, extract its MAC from the advertisement, derive the hotspot password, and read charge level, speed, voltage, current, temperature, range, odometer and fault codes. Ride data can be recorded and exported as CSV.
+5. **Screen mirroring:** the Yadea card's Screen mirroring button uses ReplayKit to send AMap/Baidu e-bike navigation directly to the dashboard. Keep the phone screen on; use CarPlay mode when the phone must stay locked.
+6. **Safe-area preset:** Full-screen with safe-area dodging avoids the dashboard's top status bar and bottom yellow P indicator.
+
+The Yadea projection, BLE telemetry and ReplayKit mirroring are ported from [`korzhao/CarWithin`](https://github.com/korzhao/CarWithin), branch `main`, commit [`56da6a343cc3617339a135ab5642edbcfdf73a88`](https://github.com/korzhao/CarWithin/commit/56da6a343cc3617339a135ab5642edbcfdf73a88). This repository keeps wallpaper upload, the merged Chinese settings, and output-mode migration, and was rebuilt after the merge.
 
 ### CFMOTO 5-inch and 6.2-inch dashboards
 
