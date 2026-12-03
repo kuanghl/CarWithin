@@ -169,7 +169,7 @@ public final class BMSReadOnlyProtocol {
         case .lanbao:
             command = step % 5 == 4 ? 2 : 1
             bytes = Self.withCRC([0xfa,0x50,0x28,0xa0,0x15,0,9] + lanbaoMatch + [UInt8(command),0,UInt8(command == 1 ? 111 : 134)], polynomial: 0xc328, bigEndian: true) + [0xe5]
-        case .dl, .xiaoha: return nil // DL is handled by its session; Xiaoha never sends GATT requests.
+        case .dl, .xiaoha, .yadea: return nil // DL is handled by its session; Xiaoha/Yadea never send GATT requests.
         }
         guard Self.permits(Data(bytes), family: family) else { halted = true; error = "只读命令校验失败"; return nil }
         pending = command; sentAt = now; nextAt = now + (family == .ant ? 1 : 0.3)
@@ -185,7 +185,7 @@ public final class BMSReadOnlyProtocol {
     public static func permits(_ data: Data, family: BMSFamily) -> Bool {
         let b = [UInt8](data)
         switch family {
-        case .xiaoha: return false
+        case .xiaoha, .yadea: return false
         case .dl: return BMSDLSession.permitsHandshake(data)
         case .ant: return data == ANTBMSProtocol.realtimeRequest
         case .jbd:

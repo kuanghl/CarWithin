@@ -525,6 +525,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private weak var fullscreenTouchShield: UIView?
     private var fullscreenTouchLocked = false
     private var fullscreenOrientation: UIInterfaceOrientationMask?
+    private var orientationBeforeFullscreen: UIInterfaceOrientation?
     private var fullscreenFadeTimer: Timer?
     override var prefersStatusBarHidden: Bool { fullscreenContainer != nil }
     override var prefersHomeIndicatorAutoHidden: Bool { fullscreenContainer != nil }
@@ -1147,7 +1148,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self?.log(line)
         }
         yadeaBLEObserverToken = yadeaBLE.addObserver { [weak self] in
-            self?.refreshYadeaBLECardButton(throttled: true)
+            guard let self else { return }
+            self.antBMS.vehicleReading = self.yadeaBLE.isConnected ? self.yadeaBLE.latestSample?.bmsReading : nil
+            self.refreshYadeaBLECardButton(throttled: true)
         }
         refreshYadeaBLECardButton(throttled: false)
         let recentHistory = LocalDiagnosticLog.recentLines(limit: 120)
@@ -1684,6 +1687,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     @objc private func showFullscreen() {
         guard displayedVideo, fullscreenContainer == nil else { return }
+        orientationBeforeFullscreen = view.window?.windowScene?.interfaceOrientation
+        log(CWL("进入全屏显示"))
         view.endEditing(true)
         NSLayoutConstraint.deactivate(inlineVideoConstraints)
         videoSurface.removeFromSuperview()
@@ -1833,7 +1838,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let timer = Timer(timeInterval: 5, repeats: false) { [weak self, weak controls] _ in
             self?.fullscreenFadeTimer = nil
             UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                controls?.alpha = 0.3
+                controls?.alpha = 0.55
             }
         }
         fullscreenFadeTimer = timer
@@ -1841,7 +1846,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     @objc private func hideFullscreen() {
-        guard let container = fullscreenContainer else { return }
+        guard let container = fullscreenContainer else {
+            log(CWL("退出全屏：当前不在全屏"))
+            return
+        }
+        let previousOrientation = orientationBeforeFullscreen
+        orientationBeforeFullscreen = nil
+        log(CWL("退出全屏已触发"))
         fullscreenFadeTimer?.invalidate()
         fullscreenFadeTimer = nil
         fullscreenExitButton = nil
@@ -1859,11 +1870,43 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             container.removeFromSuperview()
             fullscreenContainer = nil
             restoreInlineVideoSurface()
+            inlineVideoContainer.isHidden = false
+            videoSurface.isHidden = false
+            if displayedVideo { videoActions.isHidden = false; controlBar.isHidden = false }
             navigationController?.setNavigationBarHidden(false, animated: false)
             setNeedsUpdateOfSupportedInterfaceOrientations()
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
             view.layoutIfNeeded()
+        }
+        // A forced landscape mask can otherwise survive after the container is gone,
+        // leaving the main UI stuck sideways until the phone is rotated.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard let previousOrientation else {
+                self.fullscreenOrientation = nil
+                self.setNeedsUpdateOfSupportedInterfaceOrientations()
+                return
+            }
+            let mask: UIInterfaceOrientationMask = previousOrientation.isLandscape ? .landscape : .portrait
+            self.fullscreenOrientation = mask
+            self.setNeedsUpdateOfSupportedInterfaceOrientations()
+            guard let scene = self.view.window?.windowScene else {
+                self.fullscreenOrientation = nil
+                self.setNeedsUpdateOfSupportedInterfaceOrientations()
+                return
+            }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { [weak self] error in
+                self?.log(CWL("恢复全屏前方向失败：{1}", [error.localizedDescription]))
+                self?.fullscreenOrientation = nil
+                self?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self, self.fullscreenOrientation == mask else { return }
+                self.fullscreenOrientation = nil
+                self.setNeedsUpdateOfSupportedInterfaceOrientations()
+            }
+            self.log(CWL("已退出全屏，恢复进入前的方向"))
         }
         pictureInPicture.sourceMayBeReady()
     }

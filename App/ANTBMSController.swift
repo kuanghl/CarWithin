@@ -6,6 +6,8 @@ import CoreGraphics
 final class ANTBMSController: NSObject {
     var onImage: ((CGImage?, ANTBMSCardConfiguration) -> Void)?
     var onLog: ((String) -> Void)?
+    /// Live Yadea vehicle telemetry used when no external BMS reading is newer.
+    var vehicleReading: ANTBMSReading? { didSet { if vehicleReading != oldValue { refreshBMS() } } }
     var aspectRatio: CGFloat = 848 / 480 { didSet { if aspectRatio != oldValue { refreshBMS() } } }
     private var receiving = false
     var recordingVehicleName: String = CWL("电池记录")
@@ -192,7 +194,9 @@ final class ANTBMSController: NSObject {
     }
 
     private func refreshBMS() {
-        let reading = bmsClient.freshReading
+        let reading = vehicleReading ?? bmsClient.freshReading
+        let family = reading?.family ?? bmsClient.selectedFamily
+        let sourceStatus = vehicleReading != nil ? CWL("雅迪车辆 BLE 遥测") : bmsClient.status
         bmsPositionStatus.text = bmsCardConfiguration.customAnchor.map {
             String(format: "自定义位置 · 横向 %.0f%% · 纵向 %.0f%%", $0.x * 100, $0.y * 100)
         } ?? bmsCardConfiguration.position.title
@@ -212,8 +216,8 @@ final class ANTBMSController: NSObject {
         }
         bmsSessionStatus.text = bmsStatisticsText(bmsSession)
         refreshLiveBMSRecord()
-        bmsStatus.text = bmsEnabledSwitch.isOn ? bmsClient.status : "BMS 显示已关闭"
-        bmsLiveSummary.update(reading, visibleFields: bmsClient.selectedFamily == .xiaoha ? [.charge] : nil)
+        bmsStatus.text = bmsEnabledSwitch.isOn ? sourceStatus : "BMS 显示已关闭"
+        bmsLiveSummary.update(reading, visibleFields: family == .xiaoha ? [.charge] : nil)
         if let reading {
             let card = ANTBMSCardConfiguration().fields.map { $0.title + " " + $0.text(reading) }.joined(separator: " · ")
             let temperature = reading.maximumTemperature.map { String(format: "%.0f°C", $0) } ?? "--"
@@ -233,11 +237,11 @@ final class ANTBMSController: NSObject {
         } else {
             bmsDetails.text = "电量 -- · 电压 -- · 电流 -- · 功率 --\n等待所选板型的有效实时数据。"
         }
-        bmsOverlay.update(enabled: bmsEnabledSwitch.isOn, reading: reading, status: bmsClient.status,
+        bmsOverlay.update(enabled: bmsEnabledSwitch.isOn, reading: reading, status: sourceStatus,
                           configuration: bmsCardConfiguration)
         bmsCardPreview.update(reading: reading, configuration: bmsCardConfiguration,
-                             aspectRatio: aspectRatio, family: bmsClient.selectedFamily)
-        bmsCardPreviewStatus.text = reading == nil ? "示例数据 · 当前没有实时读数" : "实时数据 · " + bmsClient.selectedFamily.title
+                             aspectRatio: aspectRatio, family: family)
+        bmsCardPreviewStatus.text = reading == nil ? "示例数据 · 当前没有实时读数" : "实时数据 · " + family.title
         let ids = bmsClient.devices.map(\.id)
         let key = "\(bmsClient.selectedID?.uuidString ?? "")|\(bmsClient.selectedFamily.rawValue)|\(bmsClient.isConfirmingSelection)|\(reading != nil)|\(bmsClient.isScanning)"
         if ids != bmsDeviceList || key != bmsStructureKey {

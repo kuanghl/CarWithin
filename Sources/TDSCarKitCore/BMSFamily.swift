@@ -2,7 +2,7 @@ import Foundation
 
 /// Selected support levels follow maibms 6bbb5d6 (2026-11-20); identification is not protocol validation.
 public enum BMSFamily: String, CaseIterable, Codable {
-    case ant, yanyang, jikong, lanbao, jbd, luxing, dl, xiaoha
+    case ant, yanyang, jikong, lanbao, jbd, luxing, dl, xiaoha, yadea
     public enum Category: String, CaseIterable {
         case protectionBoard, meter
         public var title: String { self == .protectionBoard ? CWL("保护板") : CWL("电量计") }
@@ -29,6 +29,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .dl: return CWL("电岭电量计")
         case .jbd: return CWL("嘉佰达保护板")
         case .xiaoha: return CWL("小哈锂电（广播电量）")
+        case .yadea: return CWL("雅迪整车电池")
         }
     }
     public var shortName: String {
@@ -41,6 +42,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .dl: CWL("电岭")
         case .jbd: CWL("嘉佰达")
         case .xiaoha: CWL("小哈")
+        case .yadea: CWL("雅迪")
         }
     }
     public var protocolDescription: String {
@@ -53,6 +55,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .dl: "DL-BMS · 本地握手 / FC17"
         case .jbd: "JBD 经典 BLE / DD"
         case .xiaoha: "HBB 名称广播电量"
+        case .yadea: "Yadea BLE 0x2A 整车遥测"
         }
     }
     public var supportsGATT: Bool { self != .xiaoha }
@@ -82,7 +85,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .yanyang: return [.init("FFE0", "FFE2", "FFE1"), .init("FFE0", "FFE1", "FFE1"),
             .init("FEE9", "D44BC439-ABFD-45A2-B575-925416129600", "FEE1"),
             .init("FEE9", "8EC90001-F315-4F60-9FB8-838830DAEA50", "8EC90002-F315-4F60-9FB8-838830DAEA50")]
-        case .xiaoha: return []
+        case .xiaoha, .yadea: return []
         case .dl: return [.init("FFE0", "FFE1", "FFE2")]
         case .lanbao, .luxing: return [.init("FFE0", "FFE2", "FFE1")]
         case .jbd: return [.init("FF00", "FF02", "FF01"), .init("FFE0", "FFE1", "FFE1")]

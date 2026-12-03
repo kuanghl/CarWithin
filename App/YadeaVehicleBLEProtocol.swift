@@ -477,6 +477,33 @@ struct YadeaTelemetrySample: Equatable {
     var effectiveVoltageV: Double? { batteryVoltageV ?? busbarVoltageV }
     var effectiveCurrentA: Double? { batteryCurrentA ?? busbarCurrentA }
 
+    /// Maps the vehicle telemetry into the shared BMS card. Only fields the bike
+    /// actually reported are marked available; missing temperature/capacity stay "--".
+    var bmsReading: ANTBMSReading? {
+        guard let soc = socPercent else { return nil }
+        var available: Set<String> = ["charge", "state"]
+        let voltage = effectiveVoltageV
+        if voltage != nil { available.insert("voltage") }
+        let current = effectiveCurrentA
+        if current != nil { available.insert("current") }
+        let power = powerW
+        if power != nil { available.insert("power") }
+        var temperatures: [Double?] = []
+        if let temperature = batteryTempC {
+            temperatures = [temperature]
+            available.insert("temperature")
+        }
+        let state = chargingStatus == 1 ? 2 : (onOffStatus == 0 ? 1 : 4)
+        return ANTBMSReading(
+            voltage: voltage ?? 0, current: current ?? 0, power: Int((power ?? 0).rounded()),
+            stateOfCharge: Int(soc.rounded()), stateOfHealth: nil, stateCode: state,
+            capacityAh: 0, remainingAh: 0, cells: [], temperatures: temperatures,
+            mosTemperature: nil, protectionBits: 0, warningBits: 0,
+            family: .yadea, available: available,
+            extraDetails: ["协议": "Yadea BLE \(packetType)"]
+        )
+    }
+
     var gearLabel: String {
         if readyP == 1 { return "P" }
         guard let speedGear else { return "--" }
@@ -647,9 +674,11 @@ enum YadeaTtpParser {
         let bestSOC: Double? = primarySOC ?? secondarySOC ?? totalSOCRaw.map(Double.init)
 
         let batteryV = tenths(H(0x50, 0x51))
-        let batteryA = H(0x52, 0x53).map { Double($0) * 0.1 - 1000.0 }
+        // Raw 0 means the vehicle did not report current; the offset encoding would
+        // otherwise turn it into -1000 A / -77800 W and poison the BMS card.
+        let batteryA = H(0x52, 0x53).flatMap { $0 == 0 ? nil : Double($0) * 0.1 - 1000.0 }
         let busbarV = tenths(H(0x28, 0x29))
-        let busbarA = H(0x2A, 0x2B).map { Double($0) * 0.1 - 500.0 }
+        let busbarA = H(0x2A, 0x2B).flatMap { $0 == 0 ? nil : Double($0) * 0.1 - 500.0 }
         let effV = batteryV ?? busbarV
         let effA = batteryA ?? busbarA
         let powerW: Double? = (effV != nil && effA != nil) ? (effV! * effA!) : nil
