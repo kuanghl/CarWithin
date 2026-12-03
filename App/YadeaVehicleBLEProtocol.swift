@@ -676,9 +676,9 @@ enum YadeaTtpParser {
         let batteryV = tenths(H(0x50, 0x51))
         // Raw 0 means the vehicle did not report current; the offset encoding would
         // otherwise turn it into -1000 A / -77800 W and poison the BMS card.
-        let batteryA = H(0x52, 0x53).flatMap { $0 == 0 ? nil : Double($0) * 0.1 - 1000.0 }
+        let batteryA: Double? = H(0x52, 0x53).flatMap { raw -> Double? in raw == 0 ? nil : Double(raw) * 0.1 - 1000.0 }
         let busbarV = tenths(H(0x28, 0x29))
-        let busbarA = H(0x2A, 0x2B).flatMap { $0 == 0 ? nil : Double($0) * 0.1 - 500.0 }
+        let busbarA: Double? = H(0x2A, 0x2B).flatMap { raw -> Double? in raw == 0 ? nil : Double(raw) * 0.1 - 500.0 }
         let effV = batteryV ?? busbarV
         let effA = batteryA ?? busbarA
         let powerW: Double? = (effV != nil && effA != nil) ? (effV! * effA!) : nil
