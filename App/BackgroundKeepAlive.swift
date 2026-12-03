@@ -160,9 +160,9 @@ final class BackgroundKeepAlive {
         var wav = Data()
         func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { wav.append(contentsOf: $0) } }
         func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { wav.append(contentsOf: $0) } }
-        wav.append(contentsOf: Array("RIFF".utf8)); u32(36 + dataBytes); wav.append(contentsOf: Array("WAVE".utf8))
+        wav.append(contentsOf: Array("RIFF".utf8)); u32(UInt32(36 + dataBytes)); wav.append(contentsOf: Array("WAVE".utf8))
         wav.append(contentsOf: Array("fmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
-        wav.append(contentsOf: Array("data".utf8)); u32(dataBytes)
+        wav.append(contentsOf: Array("data".utf8)); u32(UInt32(dataBytes))
         for index in 0..<samples {
             let value = Int16((sin(2 * Double.pi * 20 * Double(index) / Double(rate))).rounded())
             withUnsafeBytes(of: value.littleEndian) { wav.append(contentsOf: $0) }
