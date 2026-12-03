@@ -3,6 +3,7 @@
 ## 协议与参考来源
 
 - 参考实现：`fw867/hypercar` 与 `ghhccghk/hypercar` 的 `YadeaWire.kt`、`YadeaTransport.kt`、`YadeaAp.kt`（GPL-3.0）。
+- 最新参考：`https://github.com/korzhao/CarWithin.git`
 - iOS 侧新增文件：
   - `App/YadeaProtocol.swift`：TCP/UDP 帧编解码（`YD<` / `YDL` 头、`KJ` 尾、SUM8、Modbus CRC-16）、`0x20` 分辨率/帧率协商解析、1434 字节 UDP 分片与 `YD…ICM` 热点凭据推算。
   - `App/YadeaConnection.swift`：TCP 8888 控制会话（`SO_KEEPALIVE` 断电检测、1 Hz `0x1F` 心跳、`0x10` 启动、`0x13` 优雅停止、`0xF1` NRC 检测、非阻塞健康轮询与前景探测）与 UDP 8889 图像发送。

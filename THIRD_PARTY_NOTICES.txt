@@ -162,6 +162,7 @@ and AP credential derivation (YD...ICM / Yadea@...) adapt HyperCar's Yadea
 implementation (YadeaWire.kt, YadeaTransport.kt, YadeaAp.kt):
 https://github.com/fw867/hypercar
 https://github.com/ghhccghk/hypercar
+https://github.com/korzhao/CarWithin
 Upstream is licensed GPL-3.0 (full text preserved in LICENSES/GPL-3.0.txt).
 App/YadeaProtocol.swift, App/YadeaConnection.swift and App/YadeaOutput.swift are
 a native Swift implementation under GPL-3.0-or-later, combined into CarWithin
