@@ -80,8 +80,6 @@ final class NativeReceiver {
     var onYadeaDisplay: ((YadeaDisplay) -> Void)?
     private let zxmoto = ZxMotoOutput()
     var onZxMotoState: ((String) -> Void)?
-    private let yadea = YadeaOutput()
-    var onYadeaState: ((String) -> Void)?
     private lazy var carLink = CarLinkRelay(queue: queue)
     var onCarLifeState: ((String) -> Void)?
     var onCarLinkState: ((String) -> Void)?
