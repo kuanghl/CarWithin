@@ -137,10 +137,8 @@ jobs:
           tag="$GITHUB_REF_NAME"
           asset="out/CarWithin-${tag#v}-unsigned.ipa"
           cp out/CarWithin-unsigned.ipa "$asset"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$asset" --clobber
-          else
-            gh release create "$tag" "$asset" \
-              --title "CarWithin $tag" \
-              --notes "Unsigned arm64 build for $tag ($GITHUB_SHA). Sign it with your own IPA signing setup before installing."
-          fi
+          gh release delete "$tag" --yes >/dev/null 2>&1 || true
+          gh release create "$tag" "$asset" \
+            --verify-tag \
+            --title "CarWithin $tag" \
+            --notes "Unsigned arm64 build for $tag ($GITHUB_SHA). Sign it with your own IPA signing setup before installing."
