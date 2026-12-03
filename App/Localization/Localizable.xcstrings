@@ -26693,6 +26693,61 @@
           }
         }
       }
+    },
+    "锁定触控" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock Touch"
+          }
+        }
+      }
+    },
+    "解锁触控" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock Touch"
+          }
+        }
+      }
+    },
+    "切换横竖屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch Orientation"
+          }
+        }
+      }
+    },
+    "触控已锁定 · 点按解锁" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch locked · tap to unlock"
+          }
+        }
+      }
+    },
+    "切换全屏方向失败：{1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot switch fullscreen orientation: {1}"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

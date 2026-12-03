@@ -520,6 +520,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private var fullscreenConstraints: [NSLayoutConstraint] = []
     private var sessionHasVehicleButton = false
     private weak var fullscreenExitButton: UIButton?
+    private weak var fullscreenLockButton: UIButton?
+    private weak var fullscreenControls: UIStackView?
+    private weak var fullscreenTouchShield: UIView?
+    private var fullscreenTouchLocked = false
+    private var fullscreenOrientation: UIInterfaceOrientationMask?
     private var fullscreenFadeTimer: Timer?
     override var prefersStatusBarHidden: Bool { fullscreenContainer != nil }
     override var prefersHomeIndicatorAutoHidden: Bool { fullscreenContainer != nil }
@@ -981,7 +986,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         videoSurface.onTouches = { [weak self] points in
             self?.receiver.touches(source: "local", points)
-            self?.refreshFullscreenExitButton()
+            self?.refreshFullscreenControls()
         }
         receiver.onZeehoState = { [weak self] message in
             guard let self, self.running, self.outputMode.zeehoProfile != nil else { return }
@@ -1669,8 +1674,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         reloadVisibleSettings()
     }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        guard fullscreenContainer != nil, UIDevice.current.userInterfaceIdiom == .pad else { return .all }
-        return orientationControl.selectedSegmentIndex == 1 ? .portrait : .landscape
+        if fullscreenContainer != nil {
+            if let fullscreenOrientation { return fullscreenOrientation }
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                return orientationControl.selectedSegmentIndex == 1 ? .portrait : .landscape
+            }
+        }
+        return .all
     }
     @objc private func showFullscreen() {
         guard displayedVideo, fullscreenContainer == nil else { return }
@@ -1686,7 +1696,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor), videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
             videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)]
         NSLayoutConstraint.activate(fullscreenConstraints)
-        if !sessionHasVehicleButton { addFullscreenExitButton(to: container) }
+        addFullscreenControls(to: container)
         navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate(); setNeedsUpdateOfHomeIndicatorAutoHidden()
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -1697,48 +1707,133 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
     }
 
-    private func addFullscreenExitButton(to container: UIView) {
-        let exit = UIButton(type: .system)
-        let icon = UIImage(systemName: "arrow.down.right.and.arrow.up.left", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium))
-        exit.setImage(icon, for: .normal)
-        exit.tintColor = .white
-        exit.backgroundColor = .clear
-        exit.layer.cornerRadius = 22
-        exit.layer.borderWidth = 1
-        exit.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
-        exit.layer.shadowColor = UIColor.black.cgColor
-        exit.layer.shadowOpacity = 0.8
-        exit.layer.shadowRadius = 2
-        exit.layer.shadowOffset = .zero
-        exit.accessibilityLabel = CWL("退出全屏")
-        exit.addTarget(self, action: #selector(hideFullscreen), for: .touchUpInside)
-        exit.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(exit)
+    private func addFullscreenControls(to container: UIView) {
+        let exit = fullscreenControlButton(icon: "arrow.down.right.and.arrow.up.left",
+                                           label: CWL("退出全屏"), action: #selector(hideFullscreen))
+        let lock = fullscreenControlButton(icon: "lock.open",
+                                           label: CWL("锁定触控"), action: #selector(toggleFullscreenTouchLock))
+        let rotate = fullscreenControlButton(icon: "rotate.right",
+                                             label: CWL("切换横竖屏"), action: #selector(toggleFullscreenOrientation))
+        let stack = UIStackView(arrangedSubviews: [exit, lock, rotate])
+        stack.axis = .horizontal
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(stack)
         fullscreenExitButton = exit
-
-        let constraints = [
-            exit.widthAnchor.constraint(equalToConstant: 44), exit.heightAnchor.constraint(equalToConstant: 44),
-            exit.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
-            exit.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 8)]
-        NSLayoutConstraint.activate(constraints)
-        fullscreenConstraints += constraints
-        refreshFullscreenExitButton()
+        fullscreenLockButton = lock
+        fullscreenControls = stack
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
+            stack.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 8)
+        ])
+        refreshFullscreenControls()
     }
-    private func refreshFullscreenExitButton() {
-        guard let exit = fullscreenExitButton else { return }
-        if exit.alpha < 1 {
+
+    private func fullscreenControlButton(icon: String, label: String, action: Selector) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)), for: .normal)
+        button.tintColor = .white
+        button.backgroundColor = UIColor.black.withAlphaComponent(0.35)
+        button.layer.cornerRadius = 22
+        button.layer.borderWidth = 1
+        button.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+        button.layer.shadowColor = UIColor.black.cgColor
+        button.layer.shadowOpacity = 0.8
+        button.layer.shadowRadius = 2
+        button.layer.shadowOffset = .zero
+        button.accessibilityLabel = label
+        button.addTarget(self, action: action, for: .touchUpInside)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 44),
+            button.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        return button
+    }
+
+    @objc private func toggleFullscreenTouchLock() {
+        setFullscreenTouchLocked(!fullscreenTouchLocked)
+        refreshFullscreenControls()
+    }
+
+    @objc private func unlockFullscreenTouch() {
+        setFullscreenTouchLocked(false)
+        refreshFullscreenControls()
+    }
+
+    private func setFullscreenTouchLocked(_ locked: Bool) {
+        guard let container = fullscreenContainer else { return }
+        fullscreenTouchLocked = locked
+        videoSurface.isUserInteractionEnabled = !locked
+        fullscreenLockButton?.setImage(UIImage(systemName: locked ? "lock.fill" : "lock.open",
+                                               withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium)), for: .normal)
+        fullscreenLockButton?.accessibilityLabel = locked ? CWL("解锁触控") : CWL("锁定触控")
+        if locked {
+            guard fullscreenTouchShield == nil else { return }
+            let shield = UIControl()
+            shield.backgroundColor = .clear
+            shield.accessibilityLabel = CWL("触控已锁定 · 点按解锁")
+            shield.addTarget(self, action: #selector(unlockFullscreenTouch), for: .touchUpInside)
+            let hint = UILabel()
+            hint.text = CWL("触控已锁定 · 点按解锁")
+            hint.font = .preferredFont(forTextStyle: .headline)
+            hint.textColor = .white
+            hint.textAlignment = .center
+            hint.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+            hint.layer.cornerRadius = 20
+            hint.clipsToBounds = true
+            hint.translatesAutoresizingMaskIntoConstraints = false
+            hint.isUserInteractionEnabled = false
+            shield.addSubview(hint)
+            shield.translatesAutoresizingMaskIntoConstraints = false
+            if let controls = fullscreenControls {
+                container.insertSubview(shield, belowSubview: controls)
+            } else {
+                container.addSubview(shield)
+            }
+            NSLayoutConstraint.activate([
+                shield.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                shield.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                shield.topAnchor.constraint(equalTo: container.topAnchor),
+                shield.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                hint.centerXAnchor.constraint(equalTo: shield.centerXAnchor),
+                hint.centerYAnchor.constraint(equalTo: shield.centerYAnchor),
+                hint.heightAnchor.constraint(equalToConstant: 44),
+                hint.widthAnchor.constraint(lessThanOrEqualTo: shield.widthAnchor, multiplier: 0.8)
+            ])
+            fullscreenTouchShield = shield
+        } else {
+            fullscreenTouchShield?.removeFromSuperview()
+            fullscreenTouchShield = nil
+        }
+    }
+
+    @objc private func toggleFullscreenOrientation() {
+        let current = view.window?.windowScene?.interfaceOrientation ?? .landscapeLeft
+        let target: UIInterfaceOrientationMask = current.isLandscape ? .portrait : .landscape
+        fullscreenOrientation = target
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: target)) { [weak self] error in
+            self?.log(CWL("切换全屏方向失败：{1}", [error.localizedDescription]))
+        }
+        refreshFullscreenControls()
+    }
+
+    private func refreshFullscreenControls() {
+        guard let controls = fullscreenControls else { return }
+        if controls.alpha < 1 {
             UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                exit.alpha = 1
+                controls.alpha = 1
             }
         }
         if let fullscreenFadeTimer {
             fullscreenFadeTimer.fireDate = Date(timeIntervalSinceNow: 5)
             return
         }
-        let timer = Timer(timeInterval: 5, repeats: false) { [weak self, weak exit] _ in
+        let timer = Timer(timeInterval: 5, repeats: false) { [weak self, weak controls] _ in
             self?.fullscreenFadeTimer = nil
             UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                exit?.alpha = 0.3
+                controls?.alpha = 0.3
             }
         }
         fullscreenFadeTimer = timer
@@ -1750,6 +1845,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         fullscreenFadeTimer?.invalidate()
         fullscreenFadeTimer = nil
         fullscreenExitButton = nil
+        fullscreenLockButton = nil
+        fullscreenControls = nil
+        fullscreenTouchShield?.removeFromSuperview()
+        fullscreenTouchShield = nil
+        fullscreenTouchLocked = false
+        videoSurface.isUserInteractionEnabled = true
+        fullscreenOrientation = nil
         UIView.performWithoutAnimation {
             NSLayoutConstraint.deactivate(fullscreenConstraints)
             fullscreenConstraints = []
