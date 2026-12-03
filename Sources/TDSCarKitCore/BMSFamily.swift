@@ -58,7 +58,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .yadea: "Yadea BLE 0x2A 整车遥测"
         }
     }
-    public var supportsGATT: Bool { self != .xiaoha }
+    public var supportsGATT: Bool { self != .xiaoha && self != .yadea }
     public var supportDescription: String {
         switch self {
         case .ant: return CWL("只读实时帧；沿用已验证的 ANT 通道。")
@@ -69,6 +69,7 @@ public enum BMSFamily: String, CaseIterable, Codable {
         case .dl: return CWL("电岭电量计（DL-BMS）只读：本地加密握手、总压、电流、功率、电量、容量、最多 32 串、温度及压差；循环信息随设备布局提供。具体电岭型号待真机验证，不提供参数或保护控制。")
         case .xiaoha: return CWL("仅 HBB…SOCxxx 广播电量；没有已确认的 GATT 直连协议。仅显示电量，不提供总压、电流、容量、温度或单体。后台广播更新受 iOS 限制，超时清空旧值。")
         case .jbd: return CWL("经典 DD 只读；需要登录的模块可填写自己的密码与真实 MAC，不修改设备密码。")
+        case .yadea: return CWL("来自雅迪车辆 BLE 0x2A 遥测：电量、总压、电流、功率；车辆未上报的温度、容量和单体保持为空。")
         }
     }
     public struct Channel: Equatable {
