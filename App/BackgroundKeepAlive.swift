@@ -73,8 +73,10 @@ final class BackgroundKeepAlive {
             guard let self, self.isRunning else { return }
             self.watchdogTicks += 1
             let session = AVAudioSession.sharedInstance()
-            if !session.isActive {
-                self.revive(reason: CWL("音频会话失效"))
+            // AVAudioSession has no public isActive property. Re-assert activation every tick;
+            // this is a no-op while active and recovers a session deactivated by CarPlay/route changes.
+            do { try session.setActive(true) } catch {
+                self.revive(reason: CWL("音频会话重新激活失败"))
                 return
             }
             if session.category != .playback && session.category != .playAndRecord {
