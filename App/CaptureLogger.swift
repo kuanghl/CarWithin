@@ -84,7 +84,8 @@ final class CaptureLogger {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true
-            try? directory.setResourceValues(values)
+            var dir = directory
+            try? dir.setResourceValues(values)
 
             let bytes = Data((line + "\n").utf8)
             if let size = (try? currentURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,

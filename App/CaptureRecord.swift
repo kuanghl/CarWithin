@@ -24,7 +24,7 @@ struct CaptureRecord: Codable {
         self.channel = channel
         self.peer = peer
         self.length = data?.count ?? (hex.map { $0.count / 2 } ?? 0)
-        self.hex = hex ?? data.map { String(format: "%02X", $0) }.joined()
+        self.hex = hex ?? data?.map { String(format: "%02X", $0) }.joined()
         self.redacted = redacted
         self.note = note
         self.meta = meta
