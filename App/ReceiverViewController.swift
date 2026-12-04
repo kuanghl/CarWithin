@@ -317,7 +317,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaAutoStartSwitch = UISwitch()
     private let yadeaBLEKeepAliveSwitch = UISwitch()
     private let yadeaBMSCardOverlaySwitch = UISwitch()
-    private let yadeaFullScreenSwitch = UISwitch()
     private let yadeaMirrorBridge = YadeaMirrorBridgeServer()
     private let yadeaBLE = YadeaVehicleBLEClient()
     private var yadeaBLEObserverToken: UUID?
@@ -2685,18 +2684,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         UserDefaults.standard.set(yadeaBMSCardOverlaySwitch.isOn, forKey: "yadeaBMSCardOverlay")
         antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
     }
-    @objc private func yadeaFullScreenChanged() {
-        guard !running else {
-            yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
-            return
-        }
-        if yadeaFullScreenSwitch.isOn {
-            DisplayViewArea.full.save(output: HeadUnitOutput.yadea.rawValue)
-        } else {
-            DisplayViewArea.yadeaOSD.save(output: HeadUnitOutput.yadea.rawValue)
-        }
-        reloadVisibleSettings()
-    }
     private func startYadeaBLEKeepAliveIfNeeded() {
         guard (UserDefaults.standard.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true),
               yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
@@ -3237,9 +3224,6 @@ extension ReceiverViewController {
         yadeaBMSCardOverlaySwitch.isOn = defaults.bool(forKey: "yadeaBMSCardOverlay")
         yadeaBMSCardOverlaySwitch.addTarget(self, action: #selector(yadeaBMSCardOverlayChanged), for: .valueChanged)
         antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
-        yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
-        yadeaFullScreenSwitch.isEnabled = !running
-        yadeaFullScreenSwitch.addTarget(self, action: #selector(yadeaFullScreenChanged), for: .valueChanged)
         let savedMirrorFraming = defaults.string(forKey: "yadeaMirrorFraming").flatMap(YadeaMirrorFraming.init(rawValue:)) ?? .portraitTopCrop
         yadeaMirrorFramingControl.selectedSegmentIndex = YadeaMirrorFraming.allCases.firstIndex(of: savedMirrorFraming) ?? 1
         yadeaMirrorFramingControl.addTarget(self, action: #selector(yadeaMirrorFramingChanged), for: .valueChanged)
@@ -3959,12 +3943,12 @@ extension ReceiverViewController {
             }
             var presetRows: [SettingsRow] = []
             if self.outputMode == .yadea {
-                presetRows.append(.action(CWL("雅迪全屏无遮拦（保留原车速度圈 / P）"), icon: ("rectangle.fill", .systemOrange)) { [unowned self] in
+                presetRows.append(.action(CWL("雅迪黑边避让（内容避开仪表状态栏 / P）"), icon: ("rectangle.inset.filled", .systemOrange)) { [unowned self] in
                     guard !self.running else { return }
-                    DisplayViewArea.full.save(output: output)
+                    DisplayViewArea(left: 0, right: 0, top: 48, bottom: 72, safeAreaOnly: false).save(output: output)
                     (self.settingsNavigation?.topViewController as? SettingsPageController)?.reload()
                 })
-                presetRows.append(.action(CWL("雅迪安全区避让（顶 48 / 底 72）"), icon: ("scooter", .systemOrange)) { [unowned self] in
+                presetRows.append(.action(CWL("雅迪原车遮挡预设（顶 48 / 底 72 · 全屏避让）"), icon: ("scooter", .systemOrange)) { [unowned self] in
                     guard !self.running else { return }
                     DisplayViewArea.yadeaOSD.save(output: output)
                     (self.settingsNavigation?.topViewController as? SettingsPageController)?.reload()
@@ -4579,8 +4563,6 @@ extension ReceiverViewController {
     }
 
     private func yadeaOutputSections() -> [SettingsSection] {
-        yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
-        yadeaFullScreenSwitch.isEnabled = !running
         var rows: [SettingsRow] = [
             .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
             .field(CWL("控制 TCP 端口"), yadeaControlPortField, placeholder: String(YadeaProtocol.controlPort)),
@@ -4601,11 +4583,10 @@ extension ReceiverViewController {
         return [
             SettingsSection(CWL("雅迪 5/6/7 寸"), footer: CWL("参考最低仪表固件：5 寸 ≥ 1.44、6 寸 ≥ 1.28、7 寸 ≥ 1.94。iOS 不支持 Wi-Fi Direct，请在系统「设置 → 无线局域网」手动加入仪表 AP 热点（YD…ICM），并在「Wi-Fi 与网络」保存同一热点名称与密码后启动 CarPlay。IP 留空时自动尝试同网段 .1（默认 192.168.7.1）。"), rows),
             SettingsSection(CWL("流畅与便捷"), footer: CWL("「后台暂停手机预览」可在锁屏或切出 App 后停止手机端本地解码与画中画，降低发热并减少锁屏切换抖动（需保持「锁屏与后台继续运行」开启）。「自动启动」在 App 位于前台且手机已连上雅迪热点时，探测到仪表端口可达后自动启动 CarPlay。雅迪电池卡片默认只在遥测页和 BMS 预览中显示，不遮挡 CarPlay；需要叠加到全屏画面时再手动开启。"), [
-                .page(CWL("CarPlay 安全区避让（避开状态栏 / 黄色 P）"), icon: ("rectangle.inset.filled", .systemGreen), detail: { [unowned self] in
+                .page(CWL("CarPlay 显示区域（黑边 / 安全区 / 全屏）"), icon: ("rectangle.inset.filled", .systemGreen), detail: { [unowned self] in
                     let area = DisplayViewArea.load(output: self.outputMode.rawValue)
                     return area.isFull ? CWL("全屏") : (area.safeAreaOnly ? CWL("全屏避让") : CWL("黑边裁切"))
                 }) { [unowned self] in self.viewAreaPage() },
-                .control(CWL("全屏无遮拦（保留原车速度圈 / P）"), icon: ("rectangle.fill", .systemOrange), yadeaFullScreenSwitch),
                 .control(CWL("后台暂停手机预览"), icon: ("battery.100.bolt", .systemGreen), yadeaPausePreviewSwitch),
                 .control(CWL("投屏时保持车辆蓝牙连接（后台保活 / 遥测）"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLEKeepAliveSwitch),
                 .control(CWL("在 CarPlay 画面叠加雅迪电池卡片"), icon: ("battery.100", .systemGreen), yadeaBMSCardOverlaySwitch),

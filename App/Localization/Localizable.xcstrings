@@ -27149,6 +27149,28 @@
           }
         }
       }
+    },
+    "雅迪黑边避让（内容避开仪表状态栏 / P）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea black-bar inset (keep content clear of dashboard status bar / P)"
+          }
+        }
+      }
+    },
+    "CarPlay 显示区域（黑边 / 安全区 / 全屏）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay display area (black bars / safe area / full screen)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

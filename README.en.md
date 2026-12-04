@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.15)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.16)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -12,12 +12,12 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.15). The current version is **1.0.15 (build 27)**.
-- Download `CarWithin-1.0.15-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.16). The current version is **1.0.16 (build 28)**.
+- Download `CarWithin-1.0.16-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine).
 - The unsigned IPA has no embedded entitlements; when you re-sign it, the entitlements come from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID. Local network and Bonjour access use the system local-network permission and do not require the multicast entitlement.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.15 && git push origin v1.0.15`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.16 && git push origin v1.0.16`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -25,11 +25,15 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 The Android app requires Android 8.0 or newer and a compatible system CarLife component for same-phone CarLife. Version 1.0.7 (build 3) adds Ninebot 4.3-inch BLE pairing, automatic navigation startup, and per-dashboard display margins. Pairing, wake-up, and projection were verified on a Redmi K30 5G and one Ninebot 4.3-inch dashboard. [Android 1.0.7 source](https://github.com/xmz28/CarWithin/tree/android-v1.0.7/android)
 
+## What’s new in 1.0.16
+
+- Reverted the redundant Full screen switch added in 1.0.15; full screen was already available through Restore full screen.
+- Added a Yadea black-bar inset preset: CarPlay content is inset to 800×360 so the dashboard status bar and yellow P sit on black margins instead of covering the picture. Margins remain adjustable.
+- Note: the dashboard status bar and yellow P are firmware layers; the current Wi-Fi protocol has no hide command. Completely hiding them requires capturing the official app’s TCP 8888 control frames and extending the protocol.
+
 ## What’s new in 1.0.15
 
 - Merged upstream CarWithin 1.0.9: Ninebot auto-start/reconnect, browser reconnect, more dashboard auto-start profiles, KOVE 800X Hard, Shouqu 5-inch JPEG, projection shortcuts and Live Activity, and ANT reconnection.
-- Yadea adds Full screen (keep native speed ring / P): CarPlay fills the whole 800×480 frame instead of reserving a 48 px top / 72 px bottom safe area. The dashboard’s own yellow P and speed ring can remain on top.
-- The Yadea display-area page adds a dedicated preset to switch between full screen and the safe-area inset.
 
 ## What’s new in 1.0.14
 
