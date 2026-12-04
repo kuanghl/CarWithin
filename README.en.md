@@ -30,6 +30,16 @@ The Android app requires Android 8.0 or newer and a compatible system CarLife co
 - The Yadea BLE telemetry page now has a Raw BLE Capture section: it records advertisements, service/characteristics, every write and notification, including frames the app cannot parse.
 - Export a TXT protocol-analysis capture. Authentication keys are redacted; other raw frames are preserved so the Yadea BMS, temperature/capacity/cell and control protocols can be completed.
 - Keeps the latest 20,000 frames and can be cleared at any time; existing telemetry CSV is unaffected.
+- Synced upstream 1.0.9: Ninebot auto-start/reconnect, browser reconnect, dashboard auto-start, KOVE 800X Hard, new Shouqu profiles, projection shortcuts and Live Activity, and ANT reconnection.
+
+## What’s new in 1.0.9
+
+- **Ninebot auto-start and reconnect:** Once auto-start is enabled, return to the vehicle, connect your iPhone to the dashboard Wi-Fi, and open CarWithin to start CarPlay automatically. Pair the vehicle first if it requires Bluetooth wake-up. Automatic recovery after returning to the vehicle was tested on 4.3-inch and 5-inch dashboards. The 4.3-inch, 5-inch, and 7-inch profiles save paired vehicles separately and select them automatically after pairing.
+- The browser receiver retries unresponsive connections and requests fresh video on reconnect. Repeated background reconnects were tested.
+- **Dashboard auto-start:** Available on supported ZEEHO, CFMOTO, and Ninebot models, plus 4.3-inch Tailing and Shouqu dashboards. Turn it on in Connection Settings or Diagnostics & Experiments. It is off by default.
+- Added an experimental KOVE 800X Hard profile with 592×800 portrait H.264 output. The contribution was tested on a vehicle. The integrated iOS profile still needs vehicle verification.
+- Updated Shouqu recovery and experimental profiles. Vehicle testing is still pending.
+- Improved first-frame recovery and ANT data reconnection. First-frame compatibility passed on a newer iPhone. Older iPhones and ANT hardware still need testing.
 
 ## What’s new in 1.0.13
 
@@ -160,6 +170,10 @@ Some connection settings are locked while CarPlay is running; stop the session b
 
 Fixed display sizes support common landscape and portrait aspect ratios.
 
+### KOVE 800X Hard (Experimental)
+
+Join the dashboard Wi-Fi on the iPhone, select **KOVE 800X 硬汉（实验）**, and start CarPlay. Press **ESC** on the dashboard to open the projection page. Use the iPhone for touch control and send audio through its own output or Bluetooth. [Contribution and road test](https://github.com/xmz28/CarWithin/issues/163)
+
 ### KOVE 625X
 
 Open the dashboard connection screen, join the dashboard Wi-Fi on the iPhone, select KOVE 625X under Current output, and start CarPlay. The default address is `192.168.4.1:8200`. No QR scan is required. One bike was verified. Other firmware versions and long sessions still need testing. [Road-test record](docs/凯越仪表实验测试.md#2026-12-01-凯越-625x-实车验收)
@@ -237,9 +251,11 @@ About → Appreciation & Support lists supporters and development/testing contri
 
 Development and testing contributions: [yiquchangge1](https://github.com/yiquchangge1) (SE+), [武汉 / yuliang-shuji](https://github.com/yuliang-shuji) (AE2 Pro), [Boos4721](https://github.com/Boos4721) (multi-brand BMS, card layouts, Dianling and Xiaoha), [扫毒单位 / SDDW007](https://github.com/SDDW007) (CFMOTO), [ranchen-love](https://github.com/ranchen-love) (CFMOTO 5-inch), [飞扬大大 / F31C-73BD](https://github.com/F31C-73BD) (ZEEHO AE4i Pro+).
 
-[ZaNgVVB](https://github.com/ZaNgVVB) (Ninebot 4.3-inch BLE pairing and auto-wake), [Margele](https://github.com/Margele) (Original Ninebot pairing and navigation auto-start), [chang797](https://github.com/chang797) (Ninebot 4.3-inch heartbeat, disconnect handling and low-latency video pacing), [idkdnsnsjs](https://github.com/idkdnsnsjs) (Custom CarPlay display area), [windinvade](https://github.com/windinvade) (2025/2026 ZXMOTO 500RR experimental profiles), [ajian862813451](https://github.com/ajian862813451) (ANT BMS capacity display and ZEEHO vehicle testing), [yin8086](https://github.com/yin8086) (Honda NS150LA support and vehicle testing), [gan-jibamao](https://github.com/gan-jibamao) (Honda NS125LA iOS support and vehicle testing), [zs1211](https://github.com/zs1211) (Honda NS125LA protocol documentation), [DavidPisces](https://github.com/DavidPisces) (Picture in Picture reopening and recovery), 圖圖🚗📱 (Shouqu instrument adaptation and vehicle testing), Leon (adaptation source code for 10 experimental dashboard presets).
+[ZaNgVVB](https://github.com/ZaNgVVB) (Ninebot 4.3-inch BLE pairing and auto-wake), [Margele](https://github.com/Margele) (Original Ninebot pairing and navigation auto-start), [chang797](https://github.com/chang797) (Ninebot 4.3-inch heartbeat, disconnect handling, low-latency video pacing, first-frame retries and ANT reconnection), [idkdnsnsjs](https://github.com/idkdnsnsjs) (Custom CarPlay display area), [windinvade](https://github.com/windinvade) (2025/2026 ZXMOTO 500RR experimental profiles), [ajian862813451](https://github.com/ajian862813451) (ANT BMS capacity display and ZEEHO vehicle testing), [yin8086](https://github.com/yin8086) (Honda NS150LA support and vehicle testing), [gan-jibamao](https://github.com/gan-jibamao) (Honda NS125LA iOS support and vehicle testing), [zs1211](https://github.com/zs1211) (Honda NS125LA protocol documentation), [DavidPisces](https://github.com/DavidPisces) (Picture in Picture reopening and recovery), 圖圖🚗📱 (Shouqu instrument adaptation and vehicle testing), Leon (adaptation source code for 10 experimental dashboard presets).
 
 [lnuygah](https://github.com/lnuygah) (Honda NS150GX 2025 adaptation and vehicle testing), [CoolTian20](https://github.com/CoolTian20) (Cyclone RT150E portrait preset), [shado1111w](https://github.com/shado1111w) (ZEEHO AE5i Pro 6.2-inch preset), [qwer2y](https://github.com/qwer2y) (KOVE 450RR Isle of Man II H.264 adaptation and vehicle testing), [jm9h5z47tm-dev](https://github.com/jm9h5z47tm-dev) (ZEEHO AE4i Pro+ handshake fix and vehicle testing).
+
+[xxjtong](https://github.com/xxjtong) contributed source code and vehicle testing for the KOVE 800X Hard dashboard.
 
 ## Check for updates and install a newer version
 
