@@ -2670,11 +2670,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         instrumentAutoStartSuppressed = nil
         ensureInstrumentAutoStartTimer()
     }
-        UserDefaults.standard.set(enabled, forKey: "experimentalInstrumentAutoStart")
-        instrumentAutoStartGeneration = UUID()
-        instrumentAutoStartSuppressed = nil
-        ensureInstrumentAutoStartTimer()
-    }
     @objc private func yadeaAutoStartChanged() {
         instrumentAutoStartChanged(yadeaAutoStartSwitch)
     }
@@ -2763,7 +2758,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                     return PxcAutoStartProbe.verify(localIP: endpoint.local, targetIP: $0,
                                                     phoneType: endpoint.phoneType, hello: hello)
                 }
-            }
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
