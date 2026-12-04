@@ -573,7 +573,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private weak var fullscreenExitButton: UIButton?
     private weak var fullscreenLockButton: UIButton?
     private weak var fullscreenControls: UIStackView?
-    private weak var fullscreenControlBar: UIView?
+    private weak var fullscreenEdgeCatcher: UIView?
     private weak var fullscreenTouchShield: UIView?
     private var fullscreenTouchLocked = false
     private var fullscreenOrientation: UIInterfaceOrientationMask?
@@ -1250,7 +1250,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         videoSurface.onTouches = { [weak self] points in
             self?.receiver.touches(source: "local", points)
-            self?.refreshFullscreenControls()
         }
         receiver.onZeehoState = { [weak self] message in
             guard let self, self.running, self.outputMode.zeehoProfile != nil else { return }
@@ -1989,12 +1988,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         fullscreenContainer = container; view.addSubview(container); container.addSubview(videoSurface)
         videoSurface.translatesAutoresizingMaskIntoConstraints = false
         addFullscreenControls(to: container)
-        guard let controlBar = fullscreenControlBar else { return }
         fullscreenConstraints = [container.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             container.trailingAnchor.constraint(equalTo: view.trailingAnchor), container.topAnchor.constraint(equalTo: view.topAnchor),
             container.bottomAnchor.constraint(equalTo: view.bottomAnchor), videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor), videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
-            videoSurface.bottomAnchor.constraint(equalTo: controlBar.topAnchor)]
+            videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)]
         NSLayoutConstraint.activate(fullscreenConstraints)
         navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate(); setNeedsUpdateOfHomeIndicatorAutoHidden()
@@ -2014,27 +2012,32 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let rotate = fullscreenControlButton(icon: "rotate.right",
                                              label: CWL("切换横竖屏"), action: #selector(toggleFullscreenOrientation))
         let stack = UIStackView(arrangedSubviews: [exit, lock, rotate])
-        stack.axis = .horizontal
+        stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let bar = UIView()
-        bar.backgroundColor = UIColor.black.withAlphaComponent(0.92)
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(bar)
-        bar.addSubview(stack)
+        let edge = UIControl()
+        edge.backgroundColor = .clear
+        edge.accessibilityLabel = CWL("显示全屏控制按钮")
+        edge.addTarget(self, action: #selector(showFullscreenControls), for: .touchUpInside)
+        edge.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(edge)
+        container.addSubview(stack)
         fullscreenExitButton = exit
         fullscreenLockButton = lock
         fullscreenControls = stack
-        fullscreenControlBar = bar
+        fullscreenEdgeCatcher = edge
         NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            bar.topAnchor.constraint(equalTo: stack.topAnchor, constant: -6),
-            stack.centerXAnchor.constraint(equalTo: bar.centerXAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -6),
-            stack.heightAnchor.constraint(equalToConstant: 44)
+            edge.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            edge.topAnchor.constraint(equalTo: container.topAnchor),
+            edge.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            edge.widthAnchor.constraint(equalToConstant: 28),
+            stack.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor)
         ])
+        refreshFullscreenControls()
+    }
+
+    @objc private func showFullscreenControls() {
         refreshFullscreenControls()
     }
 
@@ -2095,7 +2098,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             hint.isUserInteractionEnabled = false
             shield.addSubview(hint)
             shield.translatesAutoresizingMaskIntoConstraints = false
-            if let controls = fullscreenControls {
+            if let edge = fullscreenEdgeCatcher {
+                container.insertSubview(shield, belowSubview: edge)
+            } else if let controls = fullscreenControls {
                 container.insertSubview(shield, belowSubview: controls)
             } else {
                 container.addSubview(shield)
@@ -2130,6 +2135,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
 
     private func refreshFullscreenControls() {
         guard let controls = fullscreenControls else { return }
+        controls.isUserInteractionEnabled = true
         if controls.alpha < 1 {
             UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                 controls.alpha = 1
@@ -2141,8 +2147,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         let timer = Timer(timeInterval: 5, repeats: false) { [weak self, weak controls] _ in
             self?.fullscreenFadeTimer = nil
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                controls?.alpha = 0.55
+            controls?.isUserInteractionEnabled = false
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                controls?.alpha = 0
             }
         }
         fullscreenFadeTimer = timer
@@ -2162,7 +2169,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         fullscreenExitButton = nil
         fullscreenLockButton = nil
         fullscreenControls = nil
-        fullscreenControlBar = nil
+        fullscreenEdgeCatcher = nil
         fullscreenTouchShield?.removeFromSuperview()
         fullscreenTouchShield = nil
         fullscreenTouchLocked = false
