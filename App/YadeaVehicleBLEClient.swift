@@ -882,7 +882,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
                     let preview = YadeaBLEMACExtractor.hexString(frame.prefix(24), separator: " ")
                     appendEvent("RX #\(receivedPacketCount) (\(frame.count)B, \(characteristicUUID.prefix(8))): \(preview)…")
                 }
-                if let sample = YadeaTtpParser.parse(frame) {
+                if telemetryEnabled, let sample = YadeaTtpParser.parse(frame) {
                     latestSample = sample
                     if phase != .ready {
                         phase = .ready
@@ -925,6 +925,8 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
+    /// Telemetry parsing/CSV is an analysis feature; off by default.
+    var telemetryEnabled = false
     var captureSummary: String { CaptureLogger.shared.summary }
 
     func exportCapture() -> URL? { CaptureLogger.shared.export() }

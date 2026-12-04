@@ -4,6 +4,7 @@ import Foundation
 /// CBCentralManager/CBPeripheralDelegate callbacks in YadeaVehicleBLEClient.
 enum BLEHooks {
     static func record(_ event: String, fields: [(String, String)], peer: String) {
+        guard CaptureLogger.shared.isEnabled else { return }
         var meta: [String: String] = [:]
         for (key, value) in fields { meta[key] = value }
         let hex = meta.removeValue(forKey: "hex")

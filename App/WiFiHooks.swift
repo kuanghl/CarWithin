@@ -4,6 +4,7 @@ import Foundation
 /// in full; JPEG frames retain only the first datagram header and a JPEG prefix.
 enum WiFiHooks {
     static func tcp(direction: String, data: Data, peer: String, note: String? = nil) {
+        guard CaptureLogger.shared.isEnabled else { return }
         CaptureLogger.shared.append(CaptureRecord(
             transport: "wifi", direction: direction, channel: "tcp.control",
             peer: peer, data: data, note: note
@@ -11,6 +12,7 @@ enum WiFiHooks {
     }
 
     static func jpegFrame(jpeg: Data, firstDatagram: Data?, sequence: UInt32, peer: String) {
+        guard CaptureLogger.shared.isEnabled else { return }
         let prefix = firstDatagram.map { Data($0.prefix(64)) } ?? Data(jpeg.prefix(32))
         var meta: [String: String] = [
             "sequence": String(sequence),
@@ -24,6 +26,7 @@ enum WiFiHooks {
     }
 
     static func event(_ channel: String, peer: String, note: String? = nil, meta: [String: String] = [:]) {
+        guard CaptureLogger.shared.isEnabled else { return }
         CaptureLogger.shared.append(CaptureRecord(
             transport: "wifi", direction: "event", channel: channel,
             peer: peer, note: note, meta: meta

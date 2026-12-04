@@ -27248,6 +27248,50 @@
           }
         }
       }
+    },
+    "分析功能（默认关闭）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analysis (off by default)"
+          }
+        }
+      }
+    },
+    "BLE 整车遥测（分析）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE vehicle telemetry (analysis)"
+          }
+        }
+      }
+    },
+    "BLE + Wi-Fi 协议抓包（分析）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE + Wi-Fi protocol capture (analysis)"
+          }
+        }
+      }
+    },
+    "BLE 遥测和协议抓包只用于分析。关闭时不会自动连接车辆蓝牙、不解析或记录遥测、不写抓包文件；Wi-Fi 投屏和基础 BLE/Wi-Fi 连接不受影响。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE telemetry and protocol capture are analysis features. When off, CarWithin does not auto-connect vehicle BLE, parse or record telemetry, or write capture files; Wi-Fi projection and basic BLE/Wi-Fi connections are unaffected."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

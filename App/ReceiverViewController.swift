@@ -317,6 +317,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaPausePreviewSwitch = UISwitch()
     private let yadeaAutoStartSwitch = UISwitch()
     private let yadeaBLEKeepAliveSwitch = UISwitch()
+    private let yadeaTelemetrySwitch = UISwitch()
+    private let yadeaCaptureSwitch = UISwitch()
     private let yadeaBMSCardOverlaySwitch = UISwitch()
     private let yadeaFullScreenSwitch = UISwitch()
     private let yadeaMirrorBridge = YadeaMirrorBridgeServer()
@@ -2701,6 +2703,20 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     @objc private func yadeaBLEKeepAliveChanged() {
         UserDefaults.standard.set(yadeaBLEKeepAliveSwitch.isOn, forKey: "yadeaBLEKeepAlive")
     }
+    @objc private func yadeaTelemetryChanged() {
+        UserDefaults.standard.set(yadeaTelemetrySwitch.isOn, forKey: "yadeaTelemetryEnabled")
+        yadeaBLE.telemetryEnabled = yadeaTelemetrySwitch.isOn
+        if !yadeaTelemetrySwitch.isOn, !yadeaCaptureSwitch.isOn, !yadeaBLEKeepAliveSwitch.isOn {
+            yadeaBLE.disconnect()
+        }
+    }
+    @objc private func yadeaCaptureChanged() {
+        UserDefaults.standard.set(yadeaCaptureSwitch.isOn, forKey: "yadeaCaptureEnabled")
+        CaptureLogger.shared.isEnabled = yadeaCaptureSwitch.isOn
+        if !yadeaTelemetrySwitch.isOn, !yadeaCaptureSwitch.isOn, !yadeaBLEKeepAliveSwitch.isOn {
+            yadeaBLE.disconnect()
+        }
+    }
     @objc private func yadeaBMSCardOverlayChanged() {
         UserDefaults.standard.set(yadeaBMSCardOverlaySwitch.isOn, forKey: "yadeaBMSCardOverlay")
         antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
@@ -2718,9 +2734,13 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         reloadVisibleSettings()
     }
     private func startYadeaBLEKeepAliveIfNeeded() {
-        guard (UserDefaults.standard.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true),
+        let defaults = UserDefaults.standard
+        let telemetry = defaults.bool(forKey: "yadeaTelemetryEnabled")
+        let capture = defaults.bool(forKey: "yadeaCaptureEnabled")
+        let keepAlive = defaults.bool(forKey: "yadeaBLEKeepAlive")
+        guard telemetry || capture || keepAlive,
               yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
-        log(CWL("雅迪投屏启动：连接车辆蓝牙以保持后台与遥测"))
+        log(CWL("雅迪分析/保活开启：连接车辆蓝牙"))
         yadeaBLE.reconnectSaved()
     }
     private func syncYadeaMirrorBridgeConfig() {
@@ -3261,8 +3281,14 @@ extension ReceiverViewController {
         yadeaPausePreviewSwitch.addTarget(self, action: #selector(yadeaPausePreviewChanged), for: .valueChanged)
         yadeaAutoStartSwitch.isOn = instrumentAutoStartSwitch.isOn
         yadeaAutoStartSwitch.addTarget(self, action: #selector(yadeaAutoStartChanged), for: .valueChanged)
-        yadeaBLEKeepAliveSwitch.isOn = defaults.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true
+        yadeaBLEKeepAliveSwitch.isOn = defaults.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? false
         yadeaBLEKeepAliveSwitch.addTarget(self, action: #selector(yadeaBLEKeepAliveChanged), for: .valueChanged)
+        yadeaTelemetrySwitch.isOn = defaults.bool(forKey: "yadeaTelemetryEnabled")
+        yadeaTelemetrySwitch.addTarget(self, action: #selector(yadeaTelemetryChanged), for: .valueChanged)
+        yadeaCaptureSwitch.isOn = defaults.bool(forKey: "yadeaCaptureEnabled")
+        yadeaCaptureSwitch.addTarget(self, action: #selector(yadeaCaptureChanged), for: .valueChanged)
+        yadeaBLE.telemetryEnabled = yadeaTelemetrySwitch.isOn
+        CaptureLogger.shared.isEnabled = yadeaCaptureSwitch.isOn
         yadeaBMSCardOverlaySwitch.isOn = defaults.bool(forKey: "yadeaBMSCardOverlay")
         yadeaBMSCardOverlaySwitch.addTarget(self, action: #selector(yadeaBMSCardOverlayChanged), for: .valueChanged)
         antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
@@ -4610,6 +4636,8 @@ extension ReceiverViewController {
     private func yadeaOutputSections() -> [SettingsSection] {
         yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
         yadeaFullScreenSwitch.isEnabled = !running
+        yadeaTelemetrySwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaTelemetryEnabled")
+        yadeaCaptureSwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaCaptureEnabled")
         var rows: [SettingsRow] = [
             .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
             .field(CWL("控制 TCP 端口"), yadeaControlPortField, placeholder: String(YadeaProtocol.controlPort)),
@@ -4642,6 +4670,10 @@ extension ReceiverViewController {
             ]),
             SettingsSection(CWL("屏幕镜像直投（高德/百度电动车路线）"), footer: CWL("解决 Apple CarPlay 没有两轮车路线的问题：点首页雅迪卡片的「屏幕镜像直投」，或在控制中心长按「屏幕录制 → CarWithin 雅迪投屏」开始直播，再切到高德/百度地图电动车模式即可。推荐横屏导航，或使用「竖屏导航裁切」保留顶部转向条并放大地图。注意：屏幕镜像需保持手机亮屏（可调低亮度省电），如需锁屏熄屏导航请用 CarPlay 模式。"), [
                 .control(CWL("镜像画面适配"), icon: ("aspectratio", .systemOrange), yadeaMirrorFramingControl)
+            ]),
+            SettingsSection(CWL("分析功能（默认关闭）"), footer: CWL("BLE 遥测和协议抓包只用于分析。关闭时不会自动连接车辆蓝牙、不解析或记录遥测、不写抓包文件；Wi-Fi 投屏和基础 BLE/Wi-Fi 连接不受影响。"), [
+                .control(CWL("BLE 整车遥测（分析）"), icon: ("waveform.path.ecg", .systemTeal), yadeaTelemetrySwitch),
+                .control(CWL("BLE + Wi-Fi 协议抓包（分析）"), icon: ("square.and.arrow.up", .systemPurple), yadeaCaptureSwitch)
             ]),
             SettingsSection(CWL("蓝牙整车遥测（电量 / 车速 / 数据记录）"), footer: CWL("通过低功耗蓝牙（BLE）只读采集雅迪整车状态报文（车速、精准 SOC、电压、电流、功率、电池温度、剩余续航、总里程、故障码），支持自动从广播提取 MAC 推算热点密码，以及一键导出 CSV 数据用于骑行分析。协议抓包同时记录 BLE 与 Wi-Fi TCP/UDP 帧头。"), [
                 .action(CWL("导出 BLE + Wi-Fi 协议抓包"), icon: ("square.and.arrow.up", .systemBlue), detail: { CaptureLogger.shared.summary }) { [unowned self] in

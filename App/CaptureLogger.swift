@@ -7,6 +7,7 @@ final class CaptureLogger {
 
     private let queue = DispatchQueue(label: "CarWithin.yadea-capture", qos: .utility)
     private let stateLock = NSLock()
+    private var enabled = false
     private var recordedCount = 0
     private var recordedBytes = 0
     private let maximumFileBytes = 4 * 1024 * 1024
@@ -20,6 +21,11 @@ final class CaptureLogger {
 
     private init() {}
 
+    var isEnabled: Bool {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return enabled }
+        set { stateLock.lock(); enabled = newValue; stateLock.unlock() }
+    }
+
     var count: Int {
         stateLock.lock(); defer { stateLock.unlock() }
         return recordedCount
@@ -31,7 +37,7 @@ final class CaptureLogger {
     }
 
     func append(_ record: CaptureRecord) {
-        guard let line = record.jsonLine() else { return }
+        guard isEnabled, let line = record.jsonLine() else { return }
         stateLock.lock()
         recordedCount += 1
         recordedBytes += line.utf8.count + 1
