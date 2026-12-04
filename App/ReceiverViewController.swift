@@ -573,7 +573,12 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private weak var fullscreenExitButton: UIButton?
     private weak var fullscreenLockButton: UIButton?
     private weak var fullscreenControls: UIStackView?
-    private weak var fullscreenEdgeCatcher: UIView?
+    private weak var fullscreenControlPanel: UIView?
+    private var fullscreenVideoConstraints: [NSLayoutConstraint] = []
+    private var fullscreenPanelConstraints: [NSLayoutConstraint] = []
+    private var fullscreenIsLandscape: Bool?
+    private var fullscreenLayoutSize = CGSize.zero
+    private var fullscreenLayoutSafe = UIEdgeInsets.zero
     private weak var fullscreenTouchShield: UIView?
     private var fullscreenTouchLocked = false
     private var fullscreenOrientation: UIInterfaceOrientationMask?
@@ -1990,10 +1995,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         addFullscreenControls(to: container)
         fullscreenConstraints = [container.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             container.trailingAnchor.constraint(equalTo: view.trailingAnchor), container.topAnchor.constraint(equalTo: view.topAnchor),
-            container.bottomAnchor.constraint(equalTo: view.bottomAnchor), videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor), videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
-            videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)]
+            container.bottomAnchor.constraint(equalTo: view.bottomAnchor)]
         NSLayoutConstraint.activate(fullscreenConstraints)
+        layoutFullscreenControls()
         navigationController?.setNavigationBarHidden(true, animated: false)
         setNeedsStatusBarAppearanceUpdate(); setNeedsUpdateOfHomeIndicatorAutoHidden()
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -2012,29 +2016,78 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let rotate = fullscreenControlButton(icon: "rotate.right",
                                              label: CWL("切换横竖屏"), action: #selector(toggleFullscreenOrientation))
         let stack = UIStackView(arrangedSubviews: [exit, lock, rotate])
-        stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let edge = UIControl()
-        edge.backgroundColor = .clear
-        edge.accessibilityLabel = CWL("显示全屏控制按钮")
-        edge.addTarget(self, action: #selector(showFullscreenControls), for: .touchUpInside)
-        edge.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(edge)
-        container.addSubview(stack)
+        let panel = UIView()
+        panel.backgroundColor = UIColor.black.withAlphaComponent(0.92)
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(stack)
+        container.addSubview(panel)
+        panel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showFullscreenControls)))
         fullscreenExitButton = exit
         fullscreenLockButton = lock
         fullscreenControls = stack
-        fullscreenEdgeCatcher = edge
-        NSLayoutConstraint.activate([
-            edge.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            edge.topAnchor.constraint(equalTo: container.topAnchor),
-            edge.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            edge.widthAnchor.constraint(equalToConstant: 28),
-            stack.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 8),
-            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor)
-        ])
+        fullscreenControlPanel = panel
         refreshFullscreenControls()
+    }
+
+    private func layoutFullscreenControls() {
+        guard let container = fullscreenContainer,
+              let panel = fullscreenControlPanel,
+              let stack = fullscreenControls else { return }
+        let orientation = view.window?.windowScene?.interfaceOrientation
+        let landscape = orientation?.isLandscape ?? (container.bounds.width > container.bounds.height)
+        let size = container.bounds.size
+        let safe = container.safeAreaInsets
+        guard fullscreenIsLandscape != landscape || fullscreenLayoutSize != size || fullscreenLayoutSafe != safe
+                || fullscreenVideoConstraints.isEmpty else { return }
+        fullscreenIsLandscape = landscape
+        fullscreenLayoutSize = size
+        fullscreenLayoutSafe = safe
+        NSLayoutConstraint.deactivate(fullscreenVideoConstraints + fullscreenPanelConstraints)
+        stack.axis = landscape ? .vertical : .horizontal
+        stack.alignment = .center
+        if landscape {
+            panel.translatesAutoresizingMaskIntoConstraints = false
+            fullscreenPanelConstraints = [
+                panel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                panel.topAnchor.constraint(equalTo: container.topAnchor),
+                panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                panel.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: 6),
+                stack.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 6),
+                stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor),
+                stack.widthAnchor.constraint(equalToConstant: 44)
+            ]
+            fullscreenVideoConstraints = [
+                videoSurface.leadingAnchor.constraint(equalTo: panel.trailingAnchor),
+                videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
+                videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+            ]
+        } else {
+            fullscreenPanelConstraints = [
+                panel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                panel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                panel.topAnchor.constraint(equalTo: stack.topAnchor, constant: -6),
+                stack.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -6),
+                stack.centerXAnchor.constraint(equalTo: panel.centerXAnchor),
+                stack.heightAnchor.constraint(equalToConstant: 44)
+            ]
+            fullscreenVideoConstraints = [
+                videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
+                videoSurface.bottomAnchor.constraint(equalTo: panel.topAnchor)
+            ]
+        }
+        NSLayoutConstraint.activate(fullscreenPanelConstraints + fullscreenVideoConstraints)
+        container.bringSubviewToFront(panel)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if fullscreenContainer != nil { layoutFullscreenControls() }
     }
 
     @objc private func showFullscreenControls() {
@@ -2098,10 +2151,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             hint.isUserInteractionEnabled = false
             shield.addSubview(hint)
             shield.translatesAutoresizingMaskIntoConstraints = false
-            if let edge = fullscreenEdgeCatcher {
-                container.insertSubview(shield, belowSubview: edge)
-            } else if let controls = fullscreenControls {
-                container.insertSubview(shield, belowSubview: controls)
+            if let panel = fullscreenControlPanel {
+                container.insertSubview(shield, belowSubview: panel)
             } else {
                 container.addSubview(shield)
             }
@@ -2169,15 +2220,20 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         fullscreenExitButton = nil
         fullscreenLockButton = nil
         fullscreenControls = nil
-        fullscreenEdgeCatcher = nil
+        fullscreenControlPanel = nil
         fullscreenTouchShield?.removeFromSuperview()
         fullscreenTouchShield = nil
         fullscreenTouchLocked = false
         videoSurface.isUserInteractionEnabled = true
         fullscreenOrientation = nil
         UIView.performWithoutAnimation {
-            NSLayoutConstraint.deactivate(fullscreenConstraints)
+            NSLayoutConstraint.deactivate(fullscreenConstraints + fullscreenVideoConstraints + fullscreenPanelConstraints)
             fullscreenConstraints = []
+            fullscreenVideoConstraints = []
+            fullscreenPanelConstraints = []
+            fullscreenIsLandscape = nil
+            fullscreenLayoutSize = .zero
+            fullscreenLayoutSafe = .zero
             videoSurface.removeFromSuperview()
             container.removeFromSuperview()
             fullscreenContainer = nil
