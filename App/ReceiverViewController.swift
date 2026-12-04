@@ -576,7 +576,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private weak var fullscreenControlPanel: UIView?
     private var fullscreenVideoConstraints: [NSLayoutConstraint] = []
     private var fullscreenPanelConstraints: [NSLayoutConstraint] = []
-    private var fullscreenIsLandscape: Bool?
     private var fullscreenLayoutSize = CGSize.zero
     private var fullscreenLayoutSafe = UIEdgeInsets.zero
     private weak var fullscreenTouchShield: UIView?
@@ -2035,52 +2034,34 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         guard let container = fullscreenContainer,
               let panel = fullscreenControlPanel,
               let stack = fullscreenControls else { return }
-        let orientation = view.window?.windowScene?.interfaceOrientation
-        let landscape = orientation?.isLandscape ?? (container.bounds.width > container.bounds.height)
         let size = container.bounds.size
         let safe = container.safeAreaInsets
-        guard fullscreenIsLandscape != landscape || fullscreenLayoutSize != size || fullscreenLayoutSafe != safe
+        guard fullscreenLayoutSize != size || fullscreenLayoutSafe != safe
                 || fullscreenVideoConstraints.isEmpty else { return }
-        fullscreenIsLandscape = landscape
         fullscreenLayoutSize = size
         fullscreenLayoutSafe = safe
         NSLayoutConstraint.deactivate(fullscreenVideoConstraints + fullscreenPanelConstraints)
-        stack.axis = landscape ? .vertical : .horizontal
+        stack.axis = .horizontal
         stack.alignment = .center
-        if landscape {
-            panel.translatesAutoresizingMaskIntoConstraints = false
-            fullscreenPanelConstraints = [
-                panel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                panel.topAnchor.constraint(equalTo: container.topAnchor),
-                panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-                panel.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: 6),
-                stack.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 6),
-                stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor),
-                stack.widthAnchor.constraint(equalToConstant: 44)
-            ]
-            fullscreenVideoConstraints = [
-                videoSurface.leadingAnchor.constraint(equalTo: panel.trailingAnchor),
-                videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
-                videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-            ]
-        } else {
-            fullscreenPanelConstraints = [
-                panel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                panel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-                panel.topAnchor.constraint(equalTo: stack.topAnchor, constant: -6),
-                stack.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -6),
-                stack.centerXAnchor.constraint(equalTo: panel.centerXAnchor),
-                stack.heightAnchor.constraint(equalToConstant: 44)
-            ]
-            fullscreenVideoConstraints = [
-                videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
-                videoSurface.bottomAnchor.constraint(equalTo: panel.topAnchor)
-            ]
-        }
+        // Always use the portrait-style bottom bar. In landscape the left notch /
+        // Dynamic Island is avoided by centering inside the safe area.
+        fullscreenPanelConstraints = [
+            panel.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            panel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            panel.topAnchor.constraint(equalTo: stack.topAnchor, constant: -6),
+            stack.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -6),
+            stack.centerXAnchor.constraint(equalTo: container.safeAreaLayoutGuide.centerXAnchor),
+            stack.heightAnchor.constraint(equalToConstant: 44),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: container.safeAreaLayoutGuide.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.safeAreaLayoutGuide.trailingAnchor, constant: -8)
+        ]
+        fullscreenVideoConstraints = [
+            videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            videoSurface.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
+            videoSurface.bottomAnchor.constraint(equalTo: panel.topAnchor)
+        ]
         NSLayoutConstraint.activate(fullscreenPanelConstraints + fullscreenVideoConstraints)
         container.bringSubviewToFront(panel)
     }
@@ -2231,7 +2212,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             fullscreenConstraints = []
             fullscreenVideoConstraints = []
             fullscreenPanelConstraints = []
-            fullscreenIsLandscape = nil
             fullscreenLayoutSize = .zero
             fullscreenLayoutSafe = .zero
             videoSurface.removeFromSuperview()
