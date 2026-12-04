@@ -31,6 +31,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case devices
         case telemetry
         case recording
+        case capture
         case authAndConfig
         case logs
     }
@@ -156,6 +157,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case .devices: return CWL("附近雅迪车辆（点按连接）")
         case .telemetry: return CWL("实时整车遥测（TtpInfo）")
         case .recording: return CWL("遥测数据记录与导出")
+        case .capture: return CWL("原始 BLE 抓包（协议分析）")
         case .authAndConfig: return CWL("鉴权诊断与热点推算")
         case .logs: return CWL("蓝牙通信日志")
         }
@@ -171,6 +173,8 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             return CWL("只读解析 0x2A / 0x7A 整车状态报文（车速、精准 SOC、电压/电流/功率、温度、剩余续航、总里程、档位、故障码），不发送改限速或刷机指令。")
         case .recording:
             return CWL("遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX），导出后可直接用 Excel / Python 分析。")
+        case .capture:
+            return CWL("记录扫描广播、服务/特征、所有写入和通知原始字节，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 TXT 可直接用于补齐雅迪 BMS/控制协议。")
         case .authAndConfig:
             return CWL("如果车端返回 V1 离线鉴权，无需雅迪云账号即可直接读数；如果返回 V2 云端 Token 鉴权，填入一次车辆 dkInfo 即可本地加密保存并离线复用。")
         case .logs:
@@ -191,6 +195,8 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             return client.latestSample == nil ? 1 : 8
         case .recording:
             return 4
+        case .capture:
+            return 3
         case .authAndConfig:
             return client.derivedAPProfile != nil ? 7 : 6
         case .logs:
@@ -208,6 +214,8 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             return telemetryCell(for: indexPath.row)
         case .recording:
             return recordingCell(for: indexPath.row)
+        case .capture:
+            return captureCell(for: indexPath.row)
         case .authAndConfig:
             return authConfigCell(for: indexPath.row)
         case .logs:
@@ -373,6 +381,18 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         }
     }
 
+    private func captureCell(for row: Int) -> UITableViewCell {
+        switch row {
+        case 0:
+            return makeCell(title: CWL("已捕获原始帧"), detail: client.captureSummary,
+                            icon: ("waveform.path.ecg", .systemPurple))
+        case 1:
+            return makeCell(title: CWL("导出原始抓包 TXT"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
+        default:
+            return makeCell(title: CWL("清空原始抓包"), icon: ("trash.fill", .systemRed), tint: .systemRed, selectable: true)
+        }
+    }
+
     private func authConfigCell(for row: Int) -> UITableViewCell {
         switch row {
         case 0:
@@ -487,6 +507,12 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             } else if indexPath.row == 3 {
                 confirmClearRecords()
             }
+        case .capture:
+            if indexPath.row == 1 {
+                exportCapture(from: tableView.cellForRow(at: indexPath))
+            } else if indexPath.row == 2 {
+                confirmClearCapture()
+            }
         case .authAndConfig:
             switch indexPath.row {
             case 0: promptMACAddress()
@@ -593,6 +619,31 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             sheet.popoverPresentationController?.sourceRect = sourceView?.bounds ?? CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
             self.present(sheet, animated: true)
         }
+    }
+
+    private func exportCapture(from sourceView: UIView?) {
+        guard let url = client.exportCapture() else {
+            showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆并捕获广播、写入或通知后再导出。"))
+            return
+        }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = sourceView ?? self.view
+        sheet.popoverPresentationController?.sourceRect = sourceView?.bounds ?? CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+        present(sheet, animated: true)
+    }
+
+    private func confirmClearCapture() {
+        let alert = UIAlertController(
+            title: CWL("清空原始抓包？"),
+            message: CWL("将删除当前内存中的原始 BLE 抓包，不影响已导出的 TXT。"),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+        alert.addAction(UIAlertAction(title: CWL("清空"), style: .destructive) { [weak self] _ in
+            self?.client.clearCapture()
+            self?.tableView.reloadData()
+        })
+        present(alert, animated: true)
     }
 
     private func confirmClearRecords() {

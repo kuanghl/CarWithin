@@ -26748,6 +26748,94 @@
           }
         }
       }
+    },
+    "原始 BLE 抓包（协议分析）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raw BLE Capture (Protocol Analysis)"
+          }
+        }
+      }
+    },
+    "已捕获原始帧" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captured Raw Frames"
+          }
+        }
+      }
+    },
+    "导出原始抓包 TXT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Raw Capture TXT"
+          }
+        }
+      }
+    },
+    "清空原始抓包" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Raw Capture"
+          }
+        }
+      }
+    },
+    "清空原始抓包？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear raw capture?"
+          }
+        }
+      }
+    },
+    "将删除当前内存中的原始 BLE 抓包，不影响已导出的 TXT。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes the raw BLE capture held in memory; exported TXT files are not affected."
+          }
+        }
+      }
+    },
+    "请先连接雅迪车辆并捕获广播、写入或通知后再导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the Yadea vehicle and capture advertisements, writes, or notifications before exporting."
+          }
+        }
+      }
+    },
+    "记录扫描广播、服务/特征、所有写入和通知原始字节，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 TXT 可直接用于补齐雅迪 BMS/控制协议。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records advertisement, service/characteristic discovery, every write and notification, including frames the app cannot parse. Keys in authentication frames are redacted. The TXT export can be used to complete the Yadea BMS/control protocol."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

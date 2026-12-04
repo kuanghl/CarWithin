@@ -358,6 +358,9 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
     private(set) var recordedTotalBytes: Int64 = 0
     private(set) var recordedFileCount = 0
     private(set) var eventLogs: [String] = []
+    private(set) var captureCount = 0
+    private var captureLines: [String] = []
+    private let captureLimit = 20_000
 
     var showAllDevices: Bool {
         get { defaults.bool(forKey: "yadeaBLEShowAll") }
@@ -474,6 +477,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         phase = isConnected ? phase : .scanning
         statusMessage = "正在扫描附近雅迪车辆蓝牙…"
         appendEvent("开始扫描 BLE 设备（12 秒）")
+        capture("SCAN_START")
         manager.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         let work = DispatchWorkItem { [weak self] in
             self?.stopScan()
@@ -491,6 +495,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         if central?.isScanning == true {
             central?.stopScan()
             appendEvent("扫描结束，发现 \(visibleDevices.count) 台匹配设备（缓存 \(found.count) 台）")
+            capture("SCAN_STOP", [("devices", String(visibleDevices.count)), ("cached", String(found.count))])
         }
         let keepIDs = Set(found.keys).union(connectedDeviceID.map { [$0] } ?? [])
         peripherals = peripherals.filter { keepIDs.contains($0.key) }
@@ -557,6 +562,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         phase = .connecting
         statusMessage = "正在连接 \(connectedDeviceName ?? peripheral.name ?? "雅迪车辆")…"
         appendEvent("发起连接：\(connectedDeviceName ?? peripheral.name ?? id.uuidString)，MAC=\(resolvedMAC ?? "未知")")
+        capture("CONNECT", [("name", connectedDeviceName ?? peripheral.name ?? id.uuidString), ("id", id.uuidString), ("mac", resolvedMAC ?? "")])
         recorder.startNewSession()
         manager.connect(peripheral, options: nil)
         notifyChange()
@@ -858,6 +864,11 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         if data.count > maxLen {
             appendEvent("警告：写入 \(data.count)B 超过链路上限 \(maxLen)B")
         }
+        let uuid = characteristic.uuid.uuidString.uppercased()
+        let redact = uuid == YadeaVehicleBLEUUID.authRandKeyChar
+        capture("TX", [("uuid", uuid), ("len", String(data.count)),
+                       ("write", type == .withResponse ? "response" : "noResponse"),
+                       ("hex", redact ? "REDACTED" : YadeaBLEMACExtractor.hexString(data))])
         peripheral.writeValue(data, for: characteristic, type: type)
     }
 
@@ -867,6 +878,9 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
             guard !frames.isEmpty else { return }
             for frame in frames {
                 receivedPacketCount += 1
+                capture("RX_FRAME", [("uuid", characteristicUUID), ("len", String(frame.count)),
+                                     ("type", frame.count > 2 ? String(format: "0x%02X", frame[2]) : ""),
+                                     ("hex", YadeaBLEMACExtractor.hexString(frame))])
                 if receivedPacketCount <= 3 || receivedPacketCount % 50 == 0 {
                     let preview = YadeaBLEMACExtractor.hexString(frame.prefix(24), separator: " ")
                     appendEvent("RX #\(receivedPacketCount) (\(frame.count)B, \(characteristicUUID.prefix(8))): \(preview)…")
@@ -912,6 +926,58 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         }
         scanNotifyWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    var captureSummary: String {
+        let bytes = captureLines.reduce(0) { $0 + $1.utf8.count }
+        return String(format: "%d 帧 · %.1f KB（保留最近 %d 帧）", captureCount, Double(bytes) / 1024.0, captureLines.count)
+    }
+
+    func exportCapture() -> URL? {
+        guard !captureLines.isEmpty else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd-HHmmss"
+        var lines = [
+            "# CarWithin Yadea BLE capture",
+            "# generated=\(iso.string(from: Date()))",
+            "# device=\(savedDeviceName) mac=\(savedMACAddress)",
+            "# retained=\(captureLines.count) of \(captureCount) frames; auth key writes are redacted",
+            "# format: YADEA_CAP|timestamp|event|key=value..."
+        ]
+        lines.append(contentsOf: captureLines)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CarWithin-yadea-capture-\(stamp.string(from: Date())).txt")
+        do {
+            try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            appendEvent("导出原始抓包失败：\(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    func clearCapture() {
+        captureLines.removeAll(keepingCapacity: false)
+        captureCount = 0
+        notifyChange()
+    }
+
+    private func capture(_ event: String, _ fields: [(String, String)] = []) {
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func clean(_ value: String) -> String {
+            value.replacingOccurrences(of: "|", with: "/")
+                .replacingOccurrences(of: "\n", with: " ")
+                .replacingOccurrences(of: "\r", with: " ")
+        }
+        let tail = fields.map { "\($0.0)=\(clean($0.1))" }.joined(separator: "|")
+        let line = "YADEA_CAP|\(iso.string(from: Date()))|\(event)" + (tail.isEmpty ? "" : "|" + tail)
+        captureCount += 1
+        captureLines.append(line)
+        if captureLines.count > captureLimit { captureLines.removeFirst(captureLines.count - captureLimit) }
     }
 
     private func appendEvent(_ message: String) {
@@ -1006,6 +1072,11 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
             advertisedServices: mergedServices,
             macCandidates: candidates
         )
+        if prev == nil || prev?.manufacturerData != mergedMfg || prev?.advertisedServices != mergedServices {
+            capture("ADV", [("name", name), ("rssi", String(rssiValue)),
+                            ("services", mergedServices.joined(separator: ",")),
+                            ("mfg", mergedMfg.map { YadeaBLEMACExtractor.hexString($0) } ?? "")])
+        }
         if found.count > Self.maxCachedDevices {
             if let weakest = found.values
                 .filter({ $0.id != connectedDeviceID && $0.id != savedDeviceID })
@@ -1021,6 +1092,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         phase = .discovering
         statusMessage = "已连接，正在发现 GATT 服务…"
         appendEvent("GATT 已连接：\(peripheral.name ?? peripheral.identifier.uuidString)")
+        capture("CONNECTED", [("name", peripheral.name ?? ""), ("id", peripheral.identifier.uuidString)])
         peripheral.delegate = self
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self, weak peripheral] in
             guard let self, let peripheral, self.activePeripheral === peripheral, peripheral.state == .connected else { return }
@@ -1044,6 +1116,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         stopPolling()
         let msg = error.map { "连接中断：\($0.localizedDescription)" } ?? "已断开连接"
         appendEvent(msg)
+        capture("DISCONNECTED", [("error", error?.localizedDescription ?? "")])
         if wasAuthenticating {
             appendEvent("提示：鉴权完成前被车端断开。若雅迪官方 App 正在后台占线，请先完全划掉官方 App 再重试。")
         }
@@ -1070,6 +1143,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         let services = peripheral.services ?? []
         discoveredServiceUUIDs = services.map { $0.uuid.uuidString.uppercased() }
         appendEvent("发现 \(services.count) 个服务：\(discoveredServiceUUIDs.joined(separator: ", "))")
+        capture("SERVICES", [("uuids", discoveredServiceUUIDs.joined(separator: ","))])
 
         if discoveredServiceUUIDs.contains(YadeaVehicleBLEUUID.statusServiceV1) {
             detectedProtocolVersion = 1
@@ -1101,6 +1175,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         let svcUUID = service.uuid.uuidString.uppercased()
         for char in service.characteristics ?? [] {
             let uuid = char.uuid.uuidString.uppercased()
+            capture("CHARACTERISTIC", [("service", svcUUID), ("uuid", uuid), ("props", String(char.properties.rawValue))])
             switch uuid {
             case YadeaVehicleBLEUUID.authRandKeyChar:
                 authRandKeyChar = char
@@ -1139,6 +1214,8 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
             return
         }
         guard let data = characteristic.value, !data.isEmpty else { return }
+        capture("RX_CHUNK", [("uuid", uuid), ("len", String(data.count)),
+                             ("hex", YadeaBLEMACExtractor.hexString(data))])
 
         switch uuid {
         case YadeaVehicleBLEUUID.manufacturerChar, "2A29":
@@ -1177,6 +1254,7 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         let uuid = characteristic.uuid.uuidString.uppercased()
+        capture("TX_DONE", [("uuid", uuid), ("error", error?.localizedDescription ?? "")])
         if uuid == YadeaVehicleBLEUUID.authRandKeyChar {
             if let error {
                 appendEvent("鉴权帧写入失败：\(error.localizedDescription)")
