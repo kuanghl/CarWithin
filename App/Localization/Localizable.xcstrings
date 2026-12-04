@@ -27116,6 +27116,39 @@
           }
         }
       }
+    },
+    "全屏无遮拦（保留原车速度圈 / P）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full screen (keep native speed ring / P)"
+          }
+        }
+      }
+    },
+    "雅迪全屏无遮拦（保留原车速度圈 / P）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea full screen (keep native speed ring / P)"
+          }
+        }
+      }
+    },
+    "雅迪安全区避让（顶 48 / 底 72）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea safe-area inset (top 48 / bottom 72)"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
