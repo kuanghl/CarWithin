@@ -125,7 +125,7 @@ final class InstrumentVideoCanvas {
             }
         }
         let canvas = fittedCanvas(image, in: bounds)
-        return compositor.createCGImage(canvas, from: bounds, format: .RGBA8,
+        return ensureCompositor().createCGImage(canvas, from: bounds, format: .RGBA8,
                                         colorSpace: colorSpace, deferred: false)
     }
 
