@@ -35,6 +35,7 @@ The Android app requires Android 8.0 or newer and a compatible system CarLife co
 
 - Fix exiting fullscreen from landscape occasionally leaving the app stuck in the wrong orientation; exiting now restores the orientation from before fullscreen.
 - Yadea BLE telemetry now feeds the battery card: enable Battery & BMS display to show vehicle charge, voltage, current and power; temperature, capacity and cells the bike does not report remain `--`.
+- The Yadea battery card is shown only in telemetry and BMS preview by default and is no longer overlaid on fullscreen CarPlay or the instrument picture; enable it under Output settings → Yadea → Smoothness and convenience if needed.
 - Fix raw current 0 being parsed as -1000 A and -77800 W.
 
 ## What’s new in 1.0.12

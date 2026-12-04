@@ -6,8 +6,11 @@ import CoreGraphics
 final class ANTBMSController: NSObject {
     var onImage: ((CGImage?, ANTBMSCardConfiguration) -> Void)?
     var onLog: ((String) -> Void)?
-    /// Live Yadea vehicle telemetry used when no external BMS reading is newer.
+    /// Live Yadea vehicle telemetry used for the settings page and live summary.
     var vehicleReading: ANTBMSReading? { didSet { if vehicleReading != oldValue { refreshBMS() } } }
+    /// Off by default: vehicle telemetry must not cover the CarPlay picture. The
+    /// dedicated BMS overlay remains available for external BMS hardware.
+    var vehicleOverlayEnabled = false { didSet { if vehicleOverlayEnabled != oldValue { refreshBMS() } } }
     var aspectRatio: CGFloat = 848 / 480 { didSet { if aspectRatio != oldValue { refreshBMS() } } }
     private var receiving = false
     var recordingVehicleName: String = CWL("电池记录")
@@ -194,9 +197,15 @@ final class ANTBMSController: NSObject {
     }
 
     private func refreshBMS() {
-        let reading = vehicleReading ?? bmsClient.freshReading
+        let externalReading = bmsClient.freshReading
+        let reading = vehicleReading ?? externalReading
         let family = reading?.family ?? bmsClient.selectedFamily
         let sourceStatus = vehicleReading != nil ? CWL("雅迪车辆 BLE 遥测") : bmsClient.status
+        // The vehicle card is only for the settings/live summary by default. Do not
+        // composite it into local fullscreen or instrument video unless explicitly asked.
+        let overlayReading = externalReading ?? (vehicleOverlayEnabled ? vehicleReading : nil)
+        let overlayEnabled = bmsEnabledSwitch.isOn &&
+            (externalReading != nil || bmsClient.selectedID != nil || overlayReading != nil)
         bmsPositionStatus.text = bmsCardConfiguration.customAnchor.map {
             String(format: "自定义位置 · 横向 %.0f%% · 纵向 %.0f%%", $0.x * 100, $0.y * 100)
         } ?? bmsCardConfiguration.position.title
@@ -237,7 +246,7 @@ final class ANTBMSController: NSObject {
         } else {
             bmsDetails.text = "电量 -- · 电压 -- · 电流 -- · 功率 --\n等待所选板型的有效实时数据。"
         }
-        bmsOverlay.update(enabled: bmsEnabledSwitch.isOn, reading: reading, status: sourceStatus,
+        bmsOverlay.update(enabled: overlayEnabled, reading: overlayReading, status: sourceStatus,
                           configuration: bmsCardConfiguration)
         bmsCardPreview.update(reading: reading, configuration: bmsCardConfiguration,
                              aspectRatio: aspectRatio, family: family)

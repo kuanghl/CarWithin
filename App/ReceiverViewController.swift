@@ -298,6 +298,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaPausePreviewSwitch = UISwitch()
     private let yadeaAutoStartSwitch = UISwitch()
     private let yadeaBLEKeepAliveSwitch = UISwitch()
+    private let yadeaBMSCardOverlaySwitch = UISwitch()
     private let yadeaMirrorBridge = YadeaMirrorBridgeServer()
     private let yadeaBLE = YadeaVehicleBLEClient()
     private var yadeaBLEObserverToken: UUID?
@@ -2485,6 +2486,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     @objc private func yadeaBLEKeepAliveChanged() {
         UserDefaults.standard.set(yadeaBLEKeepAliveSwitch.isOn, forKey: "yadeaBLEKeepAlive")
     }
+    @objc private func yadeaBMSCardOverlayChanged() {
+        UserDefaults.standard.set(yadeaBMSCardOverlaySwitch.isOn, forKey: "yadeaBMSCardOverlay")
+        antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
+    }
     private func startYadeaBLEKeepAliveIfNeeded() {
         guard (UserDefaults.standard.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true),
               yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
@@ -2978,6 +2983,9 @@ extension ReceiverViewController {
         yadeaAutoStartSwitch.addTarget(self, action: #selector(yadeaAutoStartChanged), for: .valueChanged)
         yadeaBLEKeepAliveSwitch.isOn = defaults.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? true
         yadeaBLEKeepAliveSwitch.addTarget(self, action: #selector(yadeaBLEKeepAliveChanged), for: .valueChanged)
+        yadeaBMSCardOverlaySwitch.isOn = defaults.bool(forKey: "yadeaBMSCardOverlay")
+        yadeaBMSCardOverlaySwitch.addTarget(self, action: #selector(yadeaBMSCardOverlayChanged), for: .valueChanged)
+        antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
         let savedMirrorFraming = defaults.string(forKey: "yadeaMirrorFraming").flatMap(YadeaMirrorFraming.init(rawValue:)) ?? .portraitTopCrop
         yadeaMirrorFramingControl.selectedSegmentIndex = YadeaMirrorFraming.allCases.firstIndex(of: savedMirrorFraming) ?? 1
         yadeaMirrorFramingControl.addTarget(self, action: #selector(yadeaMirrorFramingChanged), for: .valueChanged)
@@ -4289,13 +4297,14 @@ extension ReceiverViewController {
         }
         return [
             SettingsSection(CWL("雅迪 5/6/7 寸"), footer: CWL("参考最低仪表固件：5 寸 ≥ 1.44、6 寸 ≥ 1.28、7 寸 ≥ 1.94。iOS 不支持 Wi-Fi Direct，请在系统「设置 → 无线局域网」手动加入仪表 AP 热点（YD…ICM），并在「Wi-Fi 与网络」保存同一热点名称与密码后启动 CarPlay。IP 留空时自动尝试同网段 .1（默认 192.168.7.1）。"), rows),
-            SettingsSection(CWL("流畅与便捷"), footer: CWL("「后台暂停手机预览」可在锁屏或切出 App 后停止手机端本地解码与画中画，降低发热并减少锁屏切换抖动（需保持「锁屏与后台继续运行」开启）。「自动启动」在 App 位于前台且手机已连上雅迪热点时，探测到仪表端口可达后自动启动 CarPlay。"), [
+            SettingsSection(CWL("流畅与便捷"), footer: CWL("「后台暂停手机预览」可在锁屏或切出 App 后停止手机端本地解码与画中画，降低发热并减少锁屏切换抖动（需保持「锁屏与后台继续运行」开启）。「自动启动」在 App 位于前台且手机已连上雅迪热点时，探测到仪表端口可达后自动启动 CarPlay。雅迪电池卡片默认只在遥测页和 BMS 预览中显示，不遮挡 CarPlay；需要叠加到全屏画面时再手动开启。"), [
                 .page(CWL("CarPlay 安全区避让（避开状态栏 / 黄色 P）"), icon: ("rectangle.inset.filled", .systemGreen), detail: { [unowned self] in
                     let area = DisplayViewArea.load(output: self.outputMode.rawValue)
                     return area.isFull ? CWL("全屏") : (area.safeAreaOnly ? CWL("全屏避让") : CWL("黑边裁切"))
                 }) { [unowned self] in self.viewAreaPage() },
                 .control(CWL("后台暂停手机预览"), icon: ("battery.100.bolt", .systemGreen), yadeaPausePreviewSwitch),
                 .control(CWL("投屏时保持车辆蓝牙连接（后台保活 / 遥测）"), icon: ("antenna.radiowaves.left.and.right", .systemTeal), yadeaBLEKeepAliveSwitch),
+                .control(CWL("在 CarPlay 画面叠加雅迪电池卡片"), icon: ("battery.100", .systemGreen), yadeaBMSCardOverlaySwitch),
                 .control(CWL("连上仪表 Wi-Fi 自动启动"), icon: ("bolt.car.fill", .systemOrange), yadeaAutoStartSwitch)
             ]),
             SettingsSection(CWL("屏幕镜像直投（高德/百度电动车路线）"), footer: CWL("解决 Apple CarPlay 没有两轮车路线的问题：点首页雅迪卡片的「屏幕镜像直投」，或在控制中心长按「屏幕录制 → CarWithin 雅迪投屏」开始直播，再切到高德/百度地图电动车模式即可。推荐横屏导航，或使用「竖屏导航裁切」保留顶部转向条并放大地图。注意：屏幕镜像需保持手机亮屏（可调低亮度省电），如需锁屏熄屏导航请用 CarPlay 模式。"), [

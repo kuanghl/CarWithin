@@ -26836,6 +26836,28 @@
           }
         }
       }
+    },
+    "在 CarPlay 画面叠加雅迪电池卡片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overlay Yadea Battery Card on CarPlay"
+          }
+        }
+      }
+    },
+    "「后台暂停手机预览」可在锁屏或切出 App 后停止手机端本地解码与画中画，降低发热并减少锁屏切换抖动（需保持「锁屏与后台继续运行」开启）。「自动启动」在 App 位于前台且手机已连上雅迪热点时，探测到仪表端口可达后自动启动 CarPlay。雅迪电池卡片默认只在遥测页和 BMS 预览中显示，不遮挡 CarPlay；需要叠加到全屏画面时再手动开启。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background preview pause stops local decoding and PiP after locking or leaving the app to reduce heat and lock-screen glitches (keep Background Keep-Alive on). Auto-start begins CarPlay when the app is foreground and the Yadea hotspot is reachable. The Yadea battery card is shown only in telemetry and BMS preview by default so it does not cover CarPlay; enable this only if you want it overlaid on the fullscreen picture."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
