@@ -358,9 +358,6 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
     private(set) var recordedTotalBytes: Int64 = 0
     private(set) var recordedFileCount = 0
     private(set) var eventLogs: [String] = []
-    private(set) var captureCount = 0
-    private var captureLines: [String] = []
-    private let captureLimit = 20_000
 
     var showAllDevices: Bool {
         get { defaults.bool(forKey: "yadeaBLEShowAll") }
@@ -928,58 +925,19 @@ final class YadeaVehicleBLEClient: NSObject, CBCentralManagerDelegate, CBPeriphe
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
     }
 
-    var captureSummary: String {
-        let bytes = captureLines.reduce(0) { $0 + $1.utf8.count }
-        return String(format: "%d 帧 · %.1f KB（保留最近 %d 帧）", captureCount, Double(bytes) / 1024.0, captureLines.count)
-    }
+    var captureSummary: String { CaptureLogger.shared.summary }
 
-    func exportCapture() -> URL? {
-        guard !captureLines.isEmpty else { return nil }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let stamp = DateFormatter()
-        stamp.locale = Locale(identifier: "en_US_POSIX")
-        stamp.dateFormat = "yyyyMMdd-HHmmss"
-        var lines = [
-            "# CarWithin Yadea BLE capture",
-            "# generated=\(iso.string(from: Date()))",
-            "# device=\(savedDeviceName) mac=\(savedMACAddress)",
-            "# retained=\(captureLines.count) of \(captureCount) frames; auth key writes are redacted",
-            "# format: YADEA_CAP|timestamp|event|key=value..."
-        ]
-        lines.append(contentsOf: captureLines)
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CarWithin-yadea-capture-\(stamp.string(from: Date())).txt")
-        do {
-            try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            appendEvent("导出原始抓包失败：\(error.localizedDescription)")
-            return nil
-        }
-    }
+    func exportCapture() -> URL? { CaptureLogger.shared.export() }
 
     func clearCapture() {
-        captureLines.removeAll(keepingCapacity: false)
-        captureCount = 0
+        CaptureLogger.shared.clear()
         notifyChange()
     }
 
     private func capture(_ event: String, _ fields: [(String, String)] = []) {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        func clean(_ value: String) -> String {
-            value.replacingOccurrences(of: "|", with: "/")
-                .replacingOccurrences(of: "\n", with: " ")
-                .replacingOccurrences(of: "\r", with: " ")
-        }
-        let tail = fields.map { "\($0.0)=\(clean($0.1))" }.joined(separator: "|")
-        let line = "YADEA_CAP|\(iso.string(from: Date()))|\(event)" + (tail.isEmpty ? "" : "|" + tail)
-        captureCount += 1
-        captureLines.append(line)
-        if captureLines.count > captureLimit { captureLines.removeFirst(captureLines.count - captureLimit) }
+        let peer = [savedDeviceName, savedMACAddress].filter { !$0.isEmpty }.joined(separator: " ")
+        BLEHooks.record(event, fields: fields, peer: peer)
     }
-
     private func appendEvent(_ message: String) {
         let line = "[\(Self.eventTimeFormatter.string(from: Date()))] \(message)"
         eventLogs.append(line)

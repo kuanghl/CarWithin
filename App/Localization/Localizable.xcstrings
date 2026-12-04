@@ -27149,6 +27149,105 @@
           }
         }
       }
+    },
+    "原始 BLE + Wi-Fi 抓包（协议分析）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raw BLE + Wi-Fi Capture (Protocol Analysis)"
+          }
+        }
+      }
+    },
+    "统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 JSONL 可直接用于补齐雅迪 BMS/控制协议。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records BLE advertisements, GATT reads/writes, Wi-Fi TCP control frames and JPEG frame headers, including frames the app cannot parse. Authentication keys are redacted. The JSONL export can be used to complete the Yadea BMS/control protocol."
+          }
+        }
+      }
+    },
+    "已捕获 BLE + Wi-Fi 原始帧" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Captured BLE + Wi-Fi Frames"
+          }
+        }
+      }
+    },
+    "导出 BLE + Wi-Fi 抓包 JSONL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export BLE + Wi-Fi Capture JSONL"
+          }
+        }
+      }
+    },
+    "请先连接雅迪车辆或启动投屏，捕获 BLE 或 Wi-Fi 数据后再导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the Yadea vehicle or start projection and capture BLE or Wi-Fi data before exporting."
+          }
+        }
+      }
+    },
+    "将删除当前保存的 BLE + Wi-Fi 抓包，不影响已导出的文件。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes the saved BLE + Wi-Fi capture; exported files are not affected."
+          }
+        }
+      }
+    },
+    "导出 BLE + Wi-Fi 协议抓包" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export BLE + Wi-Fi Protocol Capture"
+          }
+        }
+      }
+    },
+    "暂无可导出抓包" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No capture to export"
+          }
+        }
+      }
+    },
+    "请先连接雅迪车辆蓝牙或启动雅迪投屏，捕获 BLE 或 Wi-Fi 数据后再导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect Yadea BLE or start Yadea projection and capture BLE or Wi-Fi data before exporting."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

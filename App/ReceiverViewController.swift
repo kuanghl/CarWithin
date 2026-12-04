@@ -4614,7 +4614,10 @@ extension ReceiverViewController {
             SettingsSection(CWL("屏幕镜像直投（高德/百度电动车路线）"), footer: CWL("解决 Apple CarPlay 没有两轮车路线的问题：点首页雅迪卡片的「屏幕镜像直投」，或在控制中心长按「屏幕录制 → CarWithin 雅迪投屏」开始直播，再切到高德/百度地图电动车模式即可。推荐横屏导航，或使用「竖屏导航裁切」保留顶部转向条并放大地图。注意：屏幕镜像需保持手机亮屏（可调低亮度省电），如需锁屏熄屏导航请用 CarPlay 模式。"), [
                 .control(CWL("镜像画面适配"), icon: ("aspectratio", .systemOrange), yadeaMirrorFramingControl)
             ]),
-            SettingsSection(CWL("蓝牙整车遥测（电量 / 车速 / 数据记录）"), footer: CWL("通过低功耗蓝牙（BLE）只读采集雅迪整车状态报文（车速、精准 SOC、电压、电流、功率、电池温度、剩余续航、总里程、故障码），支持自动从广播提取 MAC 推算热点密码，以及一键导出 CSV 数据用于骑行分析。"), [
+            SettingsSection(CWL("蓝牙整车遥测（电量 / 车速 / 数据记录）"), footer: CWL("通过低功耗蓝牙（BLE）只读采集雅迪整车状态报文（车速、精准 SOC、电压、电流、功率、电池温度、剩余续航、总里程、故障码），支持自动从广播提取 MAC 推算热点密码，以及一键导出 CSV 数据用于骑行分析。协议抓包同时记录 BLE 与 Wi-Fi TCP/UDP 帧头。"), [
+                .action(CWL("导出 BLE + Wi-Fi 协议抓包"), icon: ("square.and.arrow.up", .systemBlue), detail: { CaptureLogger.shared.summary }) { [unowned self] in
+                    self.exportYadeaCapture()
+                },
                 .page(CWL("雅迪蓝牙遥测与 CSV 记录"), icon: ("waveform.path.ecg", .systemTeal), detail: { [unowned self] in
                     if let sample = self.yadeaBLE.latestSample, self.yadeaBLE.isConnected {
                         return sample.compactSummary
@@ -4631,6 +4634,18 @@ extension ReceiverViewController {
                        CWL("如果不知道 YD…ICM 热点的密码，可点上方「推算雅迪热点与密码」，输入车辆蓝牙 MAC 地址（如 AA:01:02:03:04:05）即可自动算出热点名称与 Yadea@… 密码并一键保存为 Wi-Fi 预设。"))
             ])
         ]
+    }
+
+    private func exportYadeaCapture() {
+        guard let url = CaptureLogger.shared.export() else {
+            alert(CWL("暂无可导出抓包"), CWL("请先连接雅迪车辆蓝牙或启动雅迪投屏，捕获 BLE 或 Wi-Fi 数据后再导出。"))
+            return
+        }
+        let presenter: UIViewController = settingsNavigation ?? self
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = presenter.view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+        presenter.present(sheet, animated: true)
     }
 
     private func makeYadeaBLETelemetryViewController() -> YadeaBLETelemetryViewController {

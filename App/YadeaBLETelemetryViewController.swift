@@ -157,7 +157,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case .devices: return CWL("附近雅迪车辆（点按连接）")
         case .telemetry: return CWL("实时整车遥测（TtpInfo）")
         case .recording: return CWL("遥测数据记录与导出")
-        case .capture: return CWL("原始 BLE 抓包（协议分析）")
+        case .capture: return CWL("原始 BLE + Wi-Fi 抓包（协议分析）")
         case .authAndConfig: return CWL("鉴权诊断与热点推算")
         case .logs: return CWL("蓝牙通信日志")
         }
@@ -174,7 +174,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case .recording:
             return CWL("遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX），导出后可直接用 Excel / Python 分析。")
         case .capture:
-            return CWL("记录扫描广播、服务/特征、所有写入和通知原始字节，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 TXT 可直接用于补齐雅迪 BMS/控制协议。")
+            return CWL("统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 JSONL 可直接用于补齐雅迪 BMS/控制协议。")
         case .authAndConfig:
             return CWL("如果车端返回 V1 离线鉴权，无需雅迪云账号即可直接读数；如果返回 V2 云端 Token 鉴权，填入一次车辆 dkInfo 即可本地加密保存并离线复用。")
         case .logs:
@@ -384,10 +384,10 @@ final class YadeaBLETelemetryViewController: UITableViewController {
     private func captureCell(for row: Int) -> UITableViewCell {
         switch row {
         case 0:
-            return makeCell(title: CWL("已捕获原始帧"), detail: client.captureSummary,
+            return makeCell(title: CWL("已捕获 BLE + Wi-Fi 原始帧"), detail: client.captureSummary,
                             icon: ("waveform.path.ecg", .systemPurple))
         case 1:
-            return makeCell(title: CWL("导出原始抓包 TXT"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
+            return makeCell(title: CWL("导出 BLE + Wi-Fi 抓包 JSONL"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
         default:
             return makeCell(title: CWL("清空原始抓包"), icon: ("trash.fill", .systemRed), tint: .systemRed, selectable: true)
         }
@@ -623,7 +623,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
 
     private func exportCapture(from sourceView: UIView?) {
         guard let url = client.exportCapture() else {
-            showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆并捕获广播、写入或通知后再导出。"))
+            showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆或启动投屏，捕获 BLE 或 Wi-Fi 数据后再导出。"))
             return
         }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
@@ -635,7 +635,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
     private func confirmClearCapture() {
         let alert = UIAlertController(
             title: CWL("清空原始抓包？"),
-            message: CWL("将删除当前内存中的原始 BLE 抓包，不影响已导出的 TXT。"),
+            message: CWL("将删除当前保存的 BLE + Wi-Fi 抓包，不影响已导出的文件。"),
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))

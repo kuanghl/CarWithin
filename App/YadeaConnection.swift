@@ -15,6 +15,8 @@ final class YadeaConnection: @unchecked Sendable {
     private let reader = YadeaProtocol.ReplyReader()
     private var lastHeartbeat: TimeInterval = 0
     private var nextSequence: UInt32 = 1
+    private var peer = ""
+    private var videoPeer = ""
     private let log: (String) -> Void
 
     private static let heartbeatInterval: TimeInterval = 1.0
@@ -65,9 +67,14 @@ final class YadeaConnection: @unchecked Sendable {
 
         do {
             log("雅迪连接：\(local) → \(target)（TCP \(tcpPort) / UDP \(udpPort)）")
+            peer = "\(target):\(tcpPort)"
+            videoPeer = "\(target):\(udpPort)"
+            WiFiHooks.event("connect", peer: peer, meta: ["local": local, "udp_peer": videoPeer])
             try tcpSocket.connect(localIP: local, remoteIP: target, port: tcpPort, timeout: connectTimeout)
             tcpSocket.enableKeepAlive(idleSeconds: 5, intervalSeconds: 2, count: 3)
-            try tcpSocket.write(YadeaProtocol.startup(now: Date()), timeout: 3)
+            let startup = YadeaProtocol.startup(now: Date())
+            WiFiHooks.tcp(direction: "tx", data: startup, peer: peer, note: "startup")
+            try tcpSocket.write(startup, timeout: 3)
             lastHeartbeat = ProcessInfo.processInfo.systemUptime
             let payload = try awaitReply(tcpSocket, command: YadeaProtocol.startResponse,
                                          timeout: startTimeout, minPayloadBytes: 8)
@@ -93,9 +100,12 @@ final class YadeaConnection: @unchecked Sendable {
         let sequence = nextSequence
         nextSequence &+= 1
         if nextSequence == 0 { nextSequence = 1 }
+        var firstDatagram: Data?
         try YadeaProtocol.forEachImageDatagram(jpeg: jpeg, sequence: sequence, capturedAtMs: capturedAtMs) { datagram in
+            if firstDatagram == nil { firstDatagram = datagram }
             try udpSocket.send(datagram)
         }
+        WiFiHooks.jpegFrame(jpeg: jpeg, firstDatagram: firstDatagram, sequence: sequence, peer: videoPeer)
     }
 
     /// Non-blocking poll of pending TCP replies (catching EOF / RST / NRC) plus 1 Hz heartbeats.
@@ -104,12 +114,15 @@ final class YadeaConnection: @unchecked Sendable {
         do {
             try drainReplies()
             while let chunk = try tcpSocket.readNonBlocking(maxBytes: 4096) {
+                WiFiHooks.tcp(direction: "rx", data: chunk, peer: peer)
                 reader.append(chunk)
                 try drainReplies()
             }
             let now = ProcessInfo.processInfo.systemUptime
             if now - lastHeartbeat >= Self.heartbeatInterval {
-                try tcpSocket.write(YadeaProtocol.heartbeat(now: Date()), timeout: 2)
+                let heartbeat = YadeaProtocol.heartbeat(now: Date())
+                WiFiHooks.tcp(direction: "tx", data: heartbeat, peer: peer, note: "heartbeat")
+                try tcpSocket.write(heartbeat, timeout: 2)
                 lastHeartbeat = now
             }
         } catch {
@@ -150,7 +163,9 @@ final class YadeaConnection: @unchecked Sendable {
         }
         if let tcpSocket {
             do {
-                try tcpSocket.write(YadeaProtocol.end(), timeout: min(0.3, timeout))
+                let end = YadeaProtocol.end()
+                WiFiHooks.tcp(direction: "tx", data: end, peer: peer, note: "end")
+                try tcpSocket.write(end, timeout: min(0.3, timeout))
                 _ = try awaitReply(tcpSocket, command: YadeaProtocol.endResponse, timeout: timeout, minPayloadBytes: 0)
             } catch {
                 // Best-effort teardown; peer may have disconnected already.
@@ -170,6 +185,7 @@ final class YadeaConnection: @unchecked Sendable {
         }
         tcpSocket?.close()
         udpSocket?.close()
+        if !peer.isEmpty { WiFiHooks.event("close", peer: peer) }
     }
 
     private func activeTCP() throws -> TailingSocket {
@@ -197,6 +213,7 @@ final class YadeaConnection: @unchecked Sendable {
             if remaining <= 0 { return nil }
             do {
                 let chunk = try socket.readSome(maxBytes: 4096, timeout: remaining)
+                WiFiHooks.tcp(direction: "rx", data: chunk, peer: peer)
                 reader.append(chunk)
             } catch TailingError.timeout {
                 return nil
