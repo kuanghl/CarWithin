@@ -2056,7 +2056,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 panel.topAnchor.constraint(equalTo: container.topAnchor),
                 panel.bottomAnchor.constraint(equalTo: container.bottomAnchor),
                 panel.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: -6),
-                stack.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor, constant: -6),
+                stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
                 stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor),
                 stack.widthAnchor.constraint(equalToConstant: 44),
                 stack.topAnchor.constraint(greaterThanOrEqualTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
@@ -2068,7 +2068,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             let aspect = 1 / max(0.1, displayAspectHeight)
             let fittedWidth = min(size.width, size.height * aspect)
             let rightMargin = max(0, (size.width - fittedWidth) / 2)
-            let panelWidth = 56 + safe.right
+            let panelWidth: CGFloat = 56
             let pictureTrailing = rightMargin >= panelWidth
                 ? container.trailingAnchor
                 : panel.leadingAnchor
