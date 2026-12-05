@@ -2062,21 +2062,18 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 stack.topAnchor.constraint(greaterThanOrEqualTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
                 stack.bottomAnchor.constraint(lessThanOrEqualTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -8)
             ]
-            // Keep the landscape picture centered like v1.0.15 and put the
-            // controls in the right-side letterbox. Only shrink the picture if
-            // the letterbox is too narrow for the control panel.
+            // Right-align the landscape picture close to the control panel with a
+            // small gap. The picture keeps its aspect ratio and is vertically centered.
             let aspect = 1 / max(0.1, displayAspectHeight)
-            let fittedWidth = min(size.width, size.height * aspect)
-            let rightMargin = max(0, (size.width - fittedWidth) / 2)
-            let panelWidth: CGFloat = 56
-            let pictureTrailing = rightMargin >= panelWidth
-                ? container.trailingAnchor
-                : panel.leadingAnchor
+            let gap: CGFloat = 10
+            let availableWidth = max(1, size.width - 56 - gap)
+            let pictureWidth = min(availableWidth, size.height * aspect)
+            let pictureHeight = max(1, pictureWidth / aspect)
             fullscreenVideoConstraints = [
-                videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                videoSurface.trailingAnchor.constraint(equalTo: pictureTrailing),
-                videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
-                videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+                videoSurface.trailingAnchor.constraint(equalTo: panel.leadingAnchor, constant: -gap),
+                videoSurface.widthAnchor.constraint(equalToConstant: pictureWidth),
+                videoSurface.heightAnchor.constraint(equalToConstant: pictureHeight),
+                videoSurface.centerYAnchor.constraint(equalTo: container.centerYAnchor)
             ]
         } else {
             stack.axis = .horizontal
