@@ -2062,9 +2062,19 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 stack.topAnchor.constraint(greaterThanOrEqualTo: container.safeAreaLayoutGuide.topAnchor, constant: 8),
                 stack.bottomAnchor.constraint(lessThanOrEqualTo: container.safeAreaLayoutGuide.bottomAnchor, constant: -8)
             ]
+            // Keep the landscape picture centered like v1.0.15 and put the
+            // controls in the right-side letterbox. Only shrink the picture if
+            // the letterbox is too narrow for the control panel.
+            let aspect = 1 / max(0.1, displayAspectHeight)
+            let fittedWidth = min(size.width, size.height * aspect)
+            let rightMargin = max(0, (size.width - fittedWidth) / 2)
+            let panelWidth = 56 + safe.right
+            let pictureTrailing = rightMargin >= panelWidth
+                ? container.trailingAnchor
+                : panel.leadingAnchor
             fullscreenVideoConstraints = [
                 videoSurface.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                videoSurface.trailingAnchor.constraint(equalTo: panel.leadingAnchor),
+                videoSurface.trailingAnchor.constraint(equalTo: pictureTrailing),
                 videoSurface.topAnchor.constraint(equalTo: container.topAnchor),
                 videoSurface.bottomAnchor.constraint(equalTo: container.bottomAnchor)
             ]
