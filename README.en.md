@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.18)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -14,12 +14,12 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.18). The current version is **1.0.18 (build 31)**.
-- Download `CarWithin-1.0.18-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19). The current version is **1.0.19 (build 32)**.
+- Download `CarWithin-1.0.19-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine).
 - The unsigned IPA has no embedded entitlements; when you re-sign it, the entitlements come from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID. Local network and Bonjour access use the system local-network permission and do not require the multicast entitlement.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.18 && git push origin v1.0.18`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.19 && git push origin v1.0.19`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -28,6 +28,14 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - Requires Android 8.0 or later. Running CarLife on the same phone requires a compatible CarLife component.
 - If you already have the public build installed, go to Settings → About → Check for updates.
 
+## What’s new in 1.0.19
+
+- Merged 29 upstream CarWithin-main 1.0.11 commits: TAILG 7-inch, Zontes 150D, and ZEEHO AE3 / AE3i presets plus the Benelli 552X / EasyConn legacy video path.
+- Corrected the AE5i Pro and generic 2024 Benelli 552X canvases; improved Ninebot 5/7-inch reconnects, Shouqu connection-loss handling, and CFMoto/ZEEHO 6.2-inch recovery auto-start.
+- Live Activities are off by default on new installations; existing preferences are retained.
+- TAILG 7-inch now uses its own persisted ID 61; an upstream saved value of 54 migrates when the TAILG address is present.
+- Yadea projection, frame-rate/quality/scale controls, BLE + Wi-Fi capture, and all existing vehicle presets are retained.
+
 ## What’s new in 1.0.18
 
 - Removed the Start/Stop CarWithin Projection Shortcuts actions and the lock-screen auto-start settings page; use the in-app “Auto-start CarPlay / start when joining dashboard Wi-Fi” controls instead. The related Keychain background-read changes were reverted.
@@ -35,13 +43,6 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - With Yadea auto-reconnect disabled, the status now points to Retry Dashboard; the congestion log reports the actual preset values.
 - High quality now targets the 80 KiB protocol limit; English translations were added for the new settings copy.
 - Ninebot 7-inch reconnect timeouts now use the shared constant, with a comment for conversation rollover.
-
-## Upstream 1.0.11
-
-- Added experimental presets for TAILG 7-inch, Zontes 150D, and ZEEHO AE3 / AE3i 5-inch dashboards.
-- Corrected the initial canvas for ZEEHO AE5i Pro and the generic 2024 Benelli 552X preset.
-- Improved reconnects for Ninebot 5- and 7-inch dashboards, handling of Shouqu connection loss, and auto-start after CFMoto and ZEEHO 6.2-inch recovery timeouts.
-- Live Activities are off by default on new installations. Existing preferences are retained.
 
 ## What’s new in 1.0.17
 
