@@ -10,6 +10,8 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ## Download and install
 
+**Official CarWithin downloads:** Get the app from this repository’s GitHub Releases. The release assets contain the APK, IPA, and matching source archives.
+
 ### iPhone / iPad
 
 - [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.16). The current version is **1.0.16 (build 29)**.
@@ -21,9 +23,10 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### Android
 
-[Download the Android 1.0.9 APK](https://github.com/xmz28/CarWithin/releases/download/v1.0.9/CarWithin-Android-1.0.9.apk) · [Android release notes](https://github.com/xmz28/CarWithin/releases/tag/v1.0.9) · [Setup and supported dashboards](android/README.en.md)
+[Download Android 1.0.10 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.10/CarWithin-Android-1.0.10.apk) · [Release notes](https://github.com/xmz28/CarWithin/releases/tag/android-v1.0.10) · [Matching source](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.10/CarWithin-Android-1.0.10-source.zip) · [Setup and dashboard compatibility](android/README.en.md)
 
-The Android app requires Android 8.0 or newer and a compatible system CarLife component for same-phone CarLife. Version 1.0.7 (build 3) adds Ninebot 4.3-inch BLE pairing, automatic navigation startup, and per-dashboard display margins. Pairing, wake-up, and projection were verified on a Redmi K30 5G and one Ninebot 4.3-inch dashboard. [Android 1.0.7 source](https://github.com/xmz28/CarWithin/tree/android-v1.0.7/android)
+- Requires Android 8.0 or later. Running CarLife on the same phone requires a compatible CarLife component.
+- If you already have the public build installed, go to Settings → About → Check for updates.
 
 ## What’s new in 1.0.16
 
@@ -324,3 +327,17 @@ Contributions are entirely optional. Downloads, features, and updates are availa
 [Follow the author on Douyin](https://v.douyin.com/x64M2NbYj0A/)
 
 Copyright © 2026 xmz28
+
+---
+
+## Star History
+
+Thank you to everyone who has starred CarWithin!
+
+<a href="https://www.star-history.com/?repos=xmz28%2FCarWithin&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;theme=dark&amp;legend=top-left">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;legend=top-left">
+    <img alt="CarWithin Star History Chart" src="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;legend=top-left" width="100%">
+  </picture>
+</a>

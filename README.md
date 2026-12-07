@@ -10,6 +10,8 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ## 下载与安装
 
+**CarWithin 官方下载入口：** 请从本仓库的 GitHub Releases 下载。APK、IPA 和对应源码均以发布页附件为准。
+
 ### iPhone / iPad
 
 - [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.16)。当前版本为 **1.0.16（构建 29）**。
@@ -21,9 +23,10 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ### Android
 
-[下载 Android 1.0.9 APK](https://github.com/xmz28/CarWithin/releases/download/v1.0.9/CarWithin-Android-1.0.9.apk) · [Android 发布说明](https://github.com/xmz28/CarWithin/releases/tag/v1.0.9) · [安装与仪表兼容说明](android/README.md)
+[下载 Android 1.0.10 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.10/CarWithin-Android-1.0.10.apk) · [发布说明](https://github.com/xmz28/CarWithin/releases/tag/android-v1.0.10) · [对应源码](https://github.com/xmz28/CarWithin/releases/download/android-v1.0.10/CarWithin-Android-1.0.10-source.zip) · [安装与仪表兼容说明](android/README.md)
 
-Android 版要求 Android 8.0 或更新版本。同机 CarLife 需要兼容的系统车联组件。1.0.7（构建 3）新增九号 4.3 寸蓝牙配对、自动唤醒导航和按仪表设置显示区域。九号 4.3 寸已在 Redmi K30 5G 与一台实车仪表上验证配对、唤醒与投屏。 [Android 1.0.7 对应源码](https://github.com/xmz28/CarWithin/tree/android-v1.0.7/android)
+- 最低支持 Android 8.0。同机 CarLife 需要兼容的车联组件。
+- 已安装公开版的用户可在「设置 → 关于 → 检查更新」升级。
 
 ## 1.0.16 更新
 
@@ -348,3 +351,17 @@ CarWithin 最初是我出于兴趣做的小工具。感谢大家分享自己的�
 [关注作者（抖音）](https://v.douyin.com/x64M2NbYj0A/)
 
 Copyright © 2026 xmz28
+
+---
+
+## Star 趋势
+
+感谢每一位点亮 ⭐ Star 的车友与开发者！
+
+<a href="https://www.star-history.com/?repos=xmz28%2FCarWithin&amp;type=date&amp;legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;theme=dark&amp;legend=top-left">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;legend=top-left">
+    <img alt="CarWithin Star History Chart" src="https://api.star-history.com/svg?repos=xmz28/CarWithin&amp;type=Date&amp;legend=top-left" width="100%">
+  </picture>
+</a>
