@@ -3546,8 +3546,13 @@ extension ReceiverViewController {
         let migrateYadea = !defaults.bool(forKey: "didMigrateYadeaTo54")
             && (savedOutput == 49 || savedOutput == 52) && hasYadeaPrefs
         if migrateYadea { defaults.set(true, forKey: "didMigrateYadeaTo54") }
-        let migratedYadea = migrateYadea ? HeadUnitOutput.yadea.rawValue : savedOutput
-        let restoredOutput = migratedYadea.flatMap(HeadUnitOutput.init(rawValue:)) ?? migratedOutput
+        // Upstream 1.0.11 persisted tailingSeven as raw 54. Our fork keeps 54 for Yadea and
+        // moved tailingSeven to 61; honour the upstream value when its address key exists.
+        let migrateTailingSeven = savedOutput == 54
+            && defaults.object(forKey: "tailingSevenAddress") != nil && !hasYadeaPrefs
+        let migratedOutputValue = migrateYadea ? HeadUnitOutput.yadea.rawValue
+            : (migrateTailingSeven ? HeadUnitOutput.tailingSeven.rawValue : savedOutput)
+        let restoredOutput = migratedOutputValue.flatMap(HeadUnitOutput.init(rawValue:)) ?? migratedOutput
         // Retired output IDs stay reserved so existing preferences cannot select a different vehicle.
         headUnitOutput.selectedSegmentIndex = HeadUnitOutput.menuOrder.firstIndex(of: restoredOutput) ?? HeadUnitOutput.browser.menuIndex
         headUnitOutput.addTarget(self, action: #selector(headUnitOutputChanged), for: .valueChanged)
