@@ -28802,6 +28802,142 @@
           }
         }
       }
+    },
+    "CarPlay 已停止，雅迪蓝牙遥测已断开" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay stopped; Yadea Bluetooth telemetry disconnected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay 已停止，雅迪蓝牙遥测已断开"
+          }
+        }
+      }
+    },
+    "导出遥测数据（CSV + BLE/Wi-Fi 抓包）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export telemetry (CSV + BLE/Wi-Fi capture)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出遥测数据（CSV + BLE/Wi-Fi 抓包）"
+          }
+        }
+      }
+    },
+    "遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX）。「导出遥测数据」会同时分享 CSV 和 BLE + Wi-Fi 抓包。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telemetry is saved locally as standard CSV (timestamp, speed, SOC, voltage, current, power, temperature, range, odometer and raw HEX). Export telemetry shares both the CSV and the BLE + Wi-Fi capture."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX）。「导出遥测数据」会同时分享 CSV 和 BLE + Wi-Fi 抓包。"
+          }
+        }
+      }
+    },
+    "统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。抓包与 CSV 统一在上一节「导出遥测数据」导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records BLE advertisements, GATT reads/writes, Wi-Fi TCP control frames and JPEG headers, including unparsed packets; authentication keys are redacted. Both the capture and CSV are exported from Export telemetry above."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。抓包与 CSV 统一在上一节「导出遥测数据」导出。"
+          }
+        }
+      }
+    },
+    "开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。遥测与抓包统一在下方「雅迪蓝牙遥测与 CSV 记录」页导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When enabled, CarWithin connects to vehicle Bluetooth, parses vehicle telemetry, and records both BLE and Wi-Fi protocol captures. When off, it does not auto-connect the vehicle BLE or write capture files; Wi-Fi projection and basic connections are unaffected. Telemetry and captures are exported from the Yadea Bluetooth telemetry page below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。遥测与抓包统一在下方「雅迪蓝牙遥测与 CSV 记录」页导出。"
+          }
+        }
+      }
+    },
+    "已存 {1} 条 CSV · 点按查看遥测" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved {1} CSV rows · tap to view telemetry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已存 {1} 条 CSV · 点按查看遥测"
+          }
+        }
+      }
+    },
+    "扫车提取 MAC / 读取电量车速 / 查看遥测" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan MAC / read battery and speed / view telemetry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫车提取 MAC / 读取电量车速 / 查看遥测"
+          }
+        }
+      }
+    },
+    "请先连接雅迪车辆蓝牙并采集遥测或抓包数据后再导出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to Yadea vehicle Bluetooth and collect telemetry or capture data before exporting."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先连接雅迪车辆蓝牙并采集遥测或抓包数据后再导出。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

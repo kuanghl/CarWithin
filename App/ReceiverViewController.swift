@@ -1062,11 +1062,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }, for: .touchUpInside)
         yadeaRetryButton.isHidden = true
         yadeaCard.addArrangedSubview(yadeaRetryButton)
-        let yadeaSettings = UIButton(type: .system)
-        yadeaSettings.configuration = .tinted()
-        yadeaSettings.configuration?.title = CWL("连接设置")
-        yadeaSettings.addAction(UIAction { [weak self] _ in self?.revealSettings(output: true) }, for: .touchUpInside)
-        yadeaCard.addArrangedSubview(yadeaSettings)
         yadeaTelemetryButton.configuration = .tinted()
         yadeaTelemetryButton.configuration?.baseForegroundColor = .systemTeal
         yadeaTelemetryButton.configuration?.baseBackgroundColor = .systemTeal
@@ -2912,6 +2907,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         displayedVideo = false; didRequestImmediatePiP = false
         receiver.onListening = nil; bluetooth.stop(); sameDevice.stop(); controlBrowser.stop(); receiver.stop()
         receiverBrowser.stop()
+        stopYadeaTelemetry()
         modeControl.isEnabled = true
         UIApplication.shared.isIdleTimerDisabled = false; setEditing(true)
         modeChanged()
@@ -3049,10 +3045,23 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let defaults = UserDefaults.standard
         let analysis = defaults.bool(forKey: "yadeaAnalysisEnabled")
         let keepAlive = defaults.bool(forKey: "yadeaBLEKeepAlive")
+        // Re-arm analysis state in case the previous session disabled the capture sink on stop.
+        yadeaBLE.telemetryEnabled = analysis
+        CaptureLogger.shared.isEnabled = analysis
         guard analysis || keepAlive,
               yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
         log(CWL("雅迪分析/保活开启：连接车辆蓝牙"))
         yadeaBLE.reconnectSaved()
+    }
+
+    /// Telemetry is only useful while the projection session is live. Stop the BLE link and
+    /// capture sink as soon as CarPlay stops so notifications and files do not keep growing.
+    private func stopYadeaTelemetry() {
+        let wasConnected = yadeaBLE.isConnected
+        yadeaBLE.disconnect()
+        antBMS.vehicleReading = nil
+        CaptureLogger.shared.isEnabled = false
+        if wasConnected { log(CWL("CarPlay 已停止，雅迪蓝牙遥测已断开")) }
     }
     private func syncYadeaMirrorBridgeConfig() {
         let target = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -5217,11 +5226,8 @@ extension ReceiverViewController {
                 .slider(CWL("画面缩放"), yadeaScaleSlider, value: yadeaScaleValue),
                 .slider(CWL("上下位置"), yadeaVerticalSlider, value: yadeaVerticalValue)
             ]),
-            SettingsSection(CWL("分析功能（默认关闭）"), footer: CWL("开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。"), [
+            SettingsSection(CWL("分析功能（默认关闭）"), footer: CWL("开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。遥测与抓包统一在下方「雅迪蓝牙遥测与 CSV 记录」页导出。"), [
                 .control(CWL("BLE 遥测 + Wi-Fi 抓包"), icon: ("waveform.path.ecg", .systemTeal), yadeaAnalysisSwitch),
-                .action(CWL("导出 BLE + Wi-Fi 协议抓包"), icon: ("square.and.arrow.up", .systemBlue), detail: { CaptureLogger.shared.summary }) { [unowned self] in
-                    self.exportYadeaCapture()
-                },
                 .page(CWL("雅迪蓝牙遥测与 CSV 记录"), icon: ("waveform.path.ecg", .systemTeal), detail: { [unowned self] in
                     if let sample = self.yadeaBLE.latestSample, self.yadeaBLE.isConnected {
                         return sample.compactSummary
@@ -5238,18 +5244,6 @@ extension ReceiverViewController {
                        CWL("如果不知道 YD…ICM 热点的密码，可点上方「推算雅迪热点与密码」，输入车辆蓝牙 MAC 地址（如 AA:01:02:03:04:05）即可自动算出热点名称与 Yadea@… 密码并一键保存为 Wi-Fi 预设。"))
             ])
         ]
-    }
-
-    private func exportYadeaCapture() {
-        guard let url = CaptureLogger.shared.export() else {
-            alert(CWL("暂无可导出抓包"), CWL("请先连接雅迪车辆蓝牙或启动雅迪投屏，捕获 BLE 或 Wi-Fi 数据后再导出。"))
-            return
-        }
-        let presenter: UIViewController = settingsNavigation ?? self
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = presenter.view
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
-        presenter.present(sheet, animated: true)
     }
 
     private func makeYadeaBLETelemetryViewController() -> YadeaBLETelemetryViewController {
@@ -5300,8 +5294,8 @@ extension ReceiverViewController {
         } else {
             config.title = CWL("蓝牙整车遥测（电量 / 车速 / CSV）")
             config.subtitle = yadeaBLE.recordedRowCount > 0
-                ? CWL("已存 {1} 条 CSV · 点按连接或导出", [String(yadeaBLE.recordedRowCount)])
-                : CWL("扫车提取 MAC / 读真实电量车速 / 导出 CSV")
+                ? CWL("已存 {1} 条 CSV · 点按查看遥测", [String(yadeaBLE.recordedRowCount)])
+                : CWL("扫车提取 MAC / 读取电量车速 / 查看遥测")
             config.baseForegroundColor = .systemTeal
             config.baseBackgroundColor = .systemTeal
         }
