@@ -7,6 +7,20 @@ import VideoToolbox
 
 /// Shared canvas for Ninebot JPEG, Yadea JPEG, and Ninebot/ZEEHO H.264 outputs. Used only on the owning output queue/thread.
 final class InstrumentVideoCanvas {
+    /// How the decoded CarPlay frame is placed on the instrument canvas.
+    struct VideoFraming: Equatable {
+        /// true = cover the canvas (crop overflow); false = fit inside (letterbox).
+        var fill = false
+        /// Extra zoom on top of the base scale. 1 = no zoom.
+        var scale: CGFloat = 1
+        /// Vertical offset as a fraction of canvas height. Positive moves the picture up.
+        var vertical: CGFloat = 0
+
+        /// No zoom or offset. `fill` is irrelevant when the source already matches the canvas.
+        var isIdentity: Bool { scale == 1 && vertical == 0 }
+    }
+
+    var framing = VideoFraming() { didSet { if framing != oldValue { cachedJPEG = nil } } }
     private var bmsImage: CGImage?
     private var bmsOverlay: CIImage?
     private var bmsConfiguration = ANTBMSCardConfiguration()
@@ -115,7 +129,7 @@ final class InstrumentVideoCanvas {
     private func renderCGImage(_ image: CVPixelBuffer, in bounds: CGRect) -> CGImage? {
         let targetWidth = Int(bounds.width.rounded())
         let targetHeight = Int(bounds.height.rounded())
-        if bmsOverlay == nil,
+        if bmsOverlay == nil, framing.isIdentity,
            CVPixelBufferGetWidth(image) == targetWidth,
            CVPixelBufferGetHeight(image) == targetHeight {
             var direct: CGImage?
@@ -267,14 +281,17 @@ final class InstrumentVideoCanvas {
     func fittedCanvas(_ image: CVPixelBuffer, in bounds: CGRect) -> CIImage {
         let source = CIImage(cvPixelBuffer: image)
         let canvas: CIImage
-        if source.extent == bounds {
+        if framing.isIdentity, source.extent == bounds {
             canvas = source
         } else {
-            let scale = min(bounds.width / source.extent.width, bounds.height / source.extent.height)
+            let base = framing.fill
+                ? max(bounds.width / source.extent.width, bounds.height / source.extent.height)
+                : min(bounds.width / source.extent.width, bounds.height / source.extent.height)
+            let scale = base * framing.scale
             let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
             let positioned = scaled.transformed(by: CGAffineTransform(
                 translationX: (bounds.width - scaled.extent.width) / 2,
-                y: (bounds.height - scaled.extent.height) / 2))
+                y: (bounds.height - scaled.extent.height) / 2 + bounds.height * framing.vertical))
             canvas = positioned.composited(over: CIImage(color: .black)).cropped(to: bounds)
         }
         guard let bmsOverlay else { return canvas }

@@ -19,6 +19,11 @@ final class YadeaOutput {
         let endpointProvider: () -> (local: String, target: String)
         let controlPort: UInt16
         let videoPort: UInt16
+        let fpsPreset: YadeaFPSPreset
+        let qualityPreset: YadeaQualityPreset
+        let scale: Double
+        let vertical: Double
+        let autoReconnect: Bool
         let onState: (String) -> Void
         let onLog: (String) -> Void
         let onDisplay: ((YadeaDisplay) -> Void)?
@@ -39,6 +44,11 @@ final class YadeaOutput {
     func start(localAddress: String, targetAddress: String,
                controlPort: UInt16 = YadeaProtocol.controlPort,
                videoPort: UInt16 = YadeaProtocol.videoPort,
+               fpsPreset: YadeaFPSPreset = .auto,
+               qualityPreset: YadeaQualityPreset = .clear,
+               scale: Double = 1,
+               vertical: Double = 0,
+               autoReconnect: Bool = true,
                endpointProvider: (() -> (local: String, target: String))? = nil,
                onState: @escaping (String) -> Void,
                onLog: @escaping (String) -> Void,
@@ -49,6 +59,11 @@ final class YadeaOutput {
             endpointProvider: resolvedProvider,
             controlPort: controlPort,
             videoPort: videoPort,
+            fpsPreset: fpsPreset,
+            qualityPreset: qualityPreset,
+            scale: scale,
+            vertical: vertical,
+            autoReconnect: autoReconnect,
             onState: onState,
             onLog: onLog,
             onDisplay: onDisplay,
@@ -103,6 +118,11 @@ final class YadeaOutput {
             endpointProvider: launch.endpointProvider,
             controlPort: launch.controlPort,
             videoPort: launch.videoPort,
+            fpsPreset: launch.fpsPreset,
+            qualityPreset: launch.qualityPreset,
+            scale: launch.scale,
+            vertical: launch.vertical,
+            autoReconnect: launch.autoReconnect,
             onState: launch.onState,
             onLog: launch.onLog,
             onDisplay: launch.onDisplay,
@@ -126,6 +146,11 @@ final class YadeaOutput {
         let endpointProvider: () -> (local: String, target: String)
         let controlPort: UInt16
         let videoPort: UInt16
+        let fpsPreset: YadeaFPSPreset
+        let qualityPreset: YadeaQualityPreset
+        let scale: Double
+        let vertical: Double
+        let autoReconnect: Bool
         let onState: (String) -> Void
         let onLog: (String) -> Void
         let onDisplay: ((YadeaDisplay) -> Void)?
@@ -169,6 +194,8 @@ final class YadeaOutput {
         init(decodeQueue: DispatchQueue,
              endpointProvider: @escaping () -> (local: String, target: String),
              controlPort: UInt16, videoPort: UInt16,
+             fpsPreset: YadeaFPSPreset, qualityPreset: YadeaQualityPreset,
+             scale: Double, vertical: Double, autoReconnect: Bool,
              onState: @escaping (String) -> Void,
              onLog: @escaping (String) -> Void,
              onDisplay: ((YadeaDisplay) -> Void)?,
@@ -177,6 +204,11 @@ final class YadeaOutput {
             self.endpointProvider = endpointProvider
             self.controlPort = controlPort
             self.videoPort = videoPort
+            self.fpsPreset = fpsPreset
+            self.qualityPreset = qualityPreset
+            self.scale = scale
+            self.vertical = vertical
+            self.autoReconnect = autoReconnect
             self.onState = onState
             self.onLog = onLog
             self.onDisplay = onDisplay
@@ -247,14 +279,17 @@ final class YadeaOutput {
                         }
 
                         let bounds = CGRect(x: 0, y: 0, width: display.width, height: display.height)
-                        let qualities: [CGFloat] = display.width * display.height > 320 * 240
-                            ? [0.72, 0.64, 0.54, 0.44, 0.34, 0.22, 0.12]
-                            : [0.80, 0.72, 0.62, 0.50, 0.35, 0.20, 0.10]
-                        let frameInterval = 1.0 / Double(max(1, display.fps))
+                        canvas.framing = InstrumentVideoCanvas.VideoFraming(
+                            fill: true, scale: CGFloat(scale), vertical: CGFloat(vertical))
+                        let qualities = qualityPreset.qualities.map { CGFloat($0) }
+                        let byteTarget = min(YadeaProtocol.imageHardLimit, qualityPreset.targetBytes)
+                        let effectiveFPS = max(1, fpsPreset.resolvedFPS(dashboardMaxFPS: display.fps))
+                        let frameInterval = 1.0 / Double(effectiveFPS)
 
                         report(CWL("仪表已连接 · {1}×{2} @ {3} FPS，等待 CarPlay 画面…",
-                                   [String(display.width), String(display.height), String(display.fps)]))
-                        onLog(CWL("雅迪 JPEG 转码使用 CPU，锁屏后继续更新画面（上限 80 KiB）"))
+                                   [String(display.width), String(display.height), String(effectiveFPS)]))
+                        onLog(CWL("雅迪 JPEG 转码使用 CPU，锁屏后继续更新画面（单帧上限 {1} KiB）",
+                                  [String(byteTarget / 1024)]))
 
                         var nextFrame: TimeInterval?
                         var lastHealthCheck = ProcessInfo.processInfo.systemUptime
@@ -308,8 +343,7 @@ final class YadeaOutput {
                                     bmsChanged = true
                                 }
                                 let needsRefresh = snapshot.frameID != lastEncodedFrameID || bmsChanged
-                                let byteLimit = congested ? min(YadeaProtocol.imageHardLimit, 56 * 1_024)
-                                                          : YadeaProtocol.imageHardLimit
+                                let byteLimit = congested ? min(byteTarget, 56 * 1_024) : byteTarget
                                 guard let jpeg = canvas.boundedJPEG(frame, in: bounds, refresh: needsRefresh,
                                                                     byteLimit: byteLimit,
                                                                     qualities: qualities) else {
@@ -319,7 +353,9 @@ final class YadeaOutput {
                                 lastEncodedFrameID = snapshot.frameID
 
                                 do {
-                                    try connection.sendJPEG(jpeg)
+                                    try connection.sendJPEG(jpeg,
+                                                            pacingBatch: qualityPreset.pacingBatch,
+                                                            pacingDelayMicros: qualityPreset.pacingDelayMicros)
                                     sentFrames += 1
                                     totalBytes += jpeg.count
                                     maxBytes = max(maxBytes, jpeg.count)
@@ -327,8 +363,9 @@ final class YadeaOutput {
                                         congestionUntil = 0
                                         onLog(CWL("雅迪 Wi-Fi 已恢复，回到正常码率和帧率"))
                                     }
-                                    report(CWL("正在投屏 · {1}×{2} · JPEG · {3} FPS",
-                                               [String(display.width), String(display.height), String(display.fps)]))
+                                    report(CWL("正在投屏 · {1}×{2} · JPEG · {3} FPS · {4}",
+                                               [String(display.width), String(display.height),
+                                                String(effectiveFPS), qualityPreset.title]))
                                 } catch let error as NinebotSocketError where error.isTransient {
                                     droppedFrames += 1
                                     let t = ProcessInfo.processInfo.systemUptime
@@ -378,6 +415,11 @@ final class YadeaOutput {
                         continue
                     }
                     guard let error = failure else { break }
+                    guard autoReconnect else {
+                        onLog(CWL("雅迪连接中断（{1}），已按设置停止自动重连", [error.localizedDescription]))
+                        report(CWL("雅迪投屏已停止：{1}", [error.localizedDescription]))
+                        break
+                    }
 
                     let now = ProcessInfo.processInfo.systemUptime
                     if connected, now - connectedAt >= Self.stableSeconds {

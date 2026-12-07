@@ -94,16 +94,22 @@ final class YadeaConnection: @unchecked Sendable {
         }
     }
 
-    func sendJPEG(_ jpeg: Data, capturedAtMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws {
+    func sendJPEG(_ jpeg: Data, pacingBatch: Int = 0, pacingDelayMicros: UInt32 = 0,
+                  capturedAtMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) throws {
         guard !jpeg.isEmpty else { return }
         let udpSocket = try activeUDP()
         let sequence = nextSequence
         nextSequence &+= 1
         if nextSequence == 0 { nextSequence = 1 }
         var firstDatagram: Data?
+        var sent = 0
         try YadeaProtocol.forEachImageDatagram(jpeg: jpeg, sequence: sequence, capturedAtMs: capturedAtMs) { datagram in
             if firstDatagram == nil { firstDatagram = datagram }
             try udpSocket.send(datagram)
+            sent += 1
+            if pacingBatch > 0, pacingDelayMicros > 0, sent % pacingBatch == 0 {
+                Thread.sleep(forTimeInterval: Double(pacingDelayMicros) / 1_000_000)
+            }
         }
         WiFiHooks.jpegFrame(jpeg: jpeg, firstDatagram: firstDatagram, sequence: sequence, peer: videoPeer)
     }
@@ -132,7 +138,7 @@ final class YadeaConnection: @unchecked Sendable {
     }
 
     /// Interrupts connecting sessions immediately, or arms a bounded stop deadline so a connected
-    /// session can finish sending NAV_END (0x13) cleanly without ever blocking teardown.
+    /// session can send NAV_END (0x11) and stop (0x13) cleanly without ever blocking teardown.
     func requestStop(deadline: TimeInterval = 0.6) {
         let shouldCloseImmediately: Bool = lock.withLock {
             if closed { return false }
@@ -148,7 +154,7 @@ final class YadeaConnection: @unchecked Sendable {
         if shouldCloseImmediately { close() }
     }
 
-    /// Best-effort graceful NAV_END (0x13) handshake before closing sockets.
+    /// Best-effort graceful NAV_END (0x11) + AIO stop (0x13) handshake before closing sockets.
     func finish(timeout: TimeInterval = 0.5) {
         let tcpSocket: TailingSocket? = lock.withLock {
             guard !closed, let tcp else { return nil }
@@ -163,12 +169,15 @@ final class YadeaConnection: @unchecked Sendable {
         }
         if let tcpSocket {
             do {
+                let navEnd = YadeaProtocol.navEnd()
+                WiFiHooks.tcp(direction: "tx", data: navEnd, peer: peer, note: "navEnd")
+                _ = try? tcpSocket.write(navEnd, timeout: min(0.2, timeout))
                 let end = YadeaProtocol.end()
                 WiFiHooks.tcp(direction: "tx", data: end, peer: peer, note: "end")
                 try tcpSocket.write(end, timeout: min(0.3, timeout))
                 _ = try awaitReply(tcpSocket, command: YadeaProtocol.endResponse, timeout: timeout, minPayloadBytes: 0)
             } catch {
-                // Best-effort teardown; peer may have disconnected already.
+                // Best-effort teardown; peer may have disconnected or rejected NAV_END with 0xF1.
             }
         }
         close()

@@ -101,6 +101,12 @@ enum YadeaProtocol {
         return encode(command: 0x13, payload: payload)
     }
 
+    /// 0x11 NAV_END: the official app sends this before 0x13 when the user stops navigation.
+    /// Payload is undocumented; a dashboard NRC (0xF1) response is logged and ignored.
+    static func navEnd() -> Data {
+        encode(command: 0x11, payload: Data())
+    }
+
     static func display(from payload: Data) -> YadeaDisplay? {
         guard payload.count >= 8 else { return nil }
         let rawWidth = Int(payload.be16(0))
@@ -324,5 +330,84 @@ enum YadeaProtocol {
         let suffix = bytes[2...5].map { String(format: "%02X", $0) }.joined()
         let ssid = "YD\(suffix)ICM"
         return YadeaAPProfile(ssid: ssid, password: "Yadea@\(wifiMAC)", wifiMAC: wifiMAC)
+    }
+}
+
+/// Yadea dashboard target frame rate. `.auto` follows the 0x20 report, clamped to 5–20 FPS.
+enum YadeaFPSPreset: String, CaseIterable {
+    case auto, fps6, fps8, fps10, fps15, fps20
+
+    var title: String {
+        switch self {
+        case .auto: return CWL("自动（按仪表上限）")
+        case .fps6: return CWL("6 FPS（极稳）")
+        case .fps8: return "8 FPS"
+        case .fps10: return CWL("10 FPS（标准）")
+        case .fps15: return CWL("15 FPS（流畅）")
+        case .fps20: return CWL("20 FPS（高刷）")
+        }
+    }
+
+    func resolvedFPS(dashboardMaxFPS: Int) -> Int {
+        switch self {
+        case .auto: return dashboardMaxFPS > 0 ? min(max(dashboardMaxFPS, 5), 20) : 10
+        case .fps6: return 6
+        case .fps8: return 8
+        case .fps10: return 10
+        case .fps15: return 15
+        case .fps20: return 20
+        }
+    }
+}
+
+/// JPEG size target and UDP fragment pacing. Smaller targets survive Wi-Fi jitter better.
+enum YadeaQualityPreset: String, CaseIterable {
+    case smooth, balanced, clear, high
+
+    var title: String {
+        switch self {
+        case .smooth: return CWL("流畅（小体积防卡）")
+        case .balanced: return CWL("均衡（推荐）")
+        case .clear: return CWL("清晰")
+        case .high: return CWL("高画质")
+        }
+    }
+
+    /// Quality ladder, tried high to low until the frame fits the target size.
+    var qualities: [Double] {
+        switch self {
+        case .smooth: return [0.42, 0.32, 0.24, 0.16]
+        case .balanced: return [0.50, 0.40, 0.30, 0.22, 0.16]
+        case .clear: return [0.62, 0.50, 0.38, 0.26, 0.18]
+        case .high: return [0.75, 0.60, 0.45, 0.30]
+        }
+    }
+
+    var targetBytes: Int {
+        switch self {
+        case .smooth: return 34_000
+        case .balanced: return 48_000
+        case .clear: return 80_000
+        case .high: return 130_000
+        }
+    }
+
+    /// Fragments sent per burst before a short pause, so the dashboard receive buffer is not flooded.
+    var pacingBatch: Int {
+        switch self {
+        case .smooth: return 2
+        case .balanced: return 3
+        case .clear: return 4
+        case .high: return 4
+        }
+    }
+
+    var pacingDelayMicros: UInt32 {
+        switch self {
+        case .smooth: return 700
+        case .balanced: return 600
+        case .clear: return 450
+        case .high: return 350
+        }
     }
 }

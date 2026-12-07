@@ -12,10 +12,81 @@ struct OpenCarWithinIntent: AppIntent {
         .result()
     }
 }
+
+/// Lets a Wi-Fi/Bluetooth automation start projection without unlocking the phone.
+@available(iOS 17.0, *)
+struct StartCarWithinProjectionIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "启动 CarWithin 投屏"
+    static let openAppWhenRun = false
+
+    func perform() async throws -> some IntentResult {
+        await AppDelegate.runBackgroundProjectionCommand("start")
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
+struct StopCarWithinProjectionIntent: AppIntent {
+    static let title: LocalizedStringResource = "停止 CarWithin 投屏"
+    static let openAppWhenRun = false
+
+    func perform() async throws -> some IntentResult {
+        await AppDelegate.runBackgroundProjectionCommand("stop")
+        return .result()
+    }
+}
 #endif
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    @MainActor static var sharedReceiverController: ReceiverViewController?
+    @MainActor private static var intentBackgroundTask: UIBackgroundTaskIdentifier = .invalid
+
+    @MainActor
+    static func ensureReceiverController() -> ReceiverViewController {
+        if let existing = sharedReceiverController { return existing }
+        let controller = ReceiverViewController()
+        controller.loadViewIfNeeded()
+        sharedReceiverController = controller
+        return controller
+    }
+
+    @MainActor
+    private static func beginIntentBackgroundTask() {
+        endIntentBackgroundTask()
+        intentBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "CarWithin.IntentStart") {
+            Task { @MainActor in endIntentBackgroundTask() }
+        }
+    }
+
+    @MainActor
+    private static func endIntentBackgroundTask() {
+        guard intentBackgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(intentBackgroundTask)
+        intentBackgroundTask = .invalid
+    }
+
+    @MainActor
+    static func runBackgroundProjectionCommand(_ command: String) async {
+        if command == "stop" {
+            sharedReceiverController?.handleBackgroundProjectionCommand("stop")
+            return
+        }
+        guard command == "start" else { return }
+        let controller = ensureReceiverController()
+        beginIntentBackgroundTask()
+        defer { endIntentBackgroundTask() }
+        controller.handleBackgroundProjectionCommand("start")
+        if UIApplication.shared.applicationState != .active {
+            for step in 0..<50 {
+                if !controller.isProjectionRunningOrWaiting { break }
+                if step > 0 && step % 5 == 0 { controller.retryBackgroundKeepAliveIfNeeded() }
+                if controller.isBackgroundProjectionEstablished { break }
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+        }
+    }
+
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: "Receiver", sessionRole: connectingSceneSession.role)
@@ -31,7 +102,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        let controller = ReceiverViewController()
+        let controller = AppDelegate.ensureReceiverController()
         receiverController = controller
         let navigation = UINavigationController(rootViewController: controller)
         let appearance = UINavigationBarAppearance()

@@ -5,6 +5,7 @@ import Foundation
 struct YadeaProtocolSmoke {
     static func main() throws {
         testStartupAndEndFrames()
+        testNavEndAndPresets()
         testReplyReaderSplitCoalescedAndChecksumMismatch()
         testDisplayFallbacks()
         testImageCRCAndTimestampByteOrders()
@@ -39,6 +40,27 @@ struct YadeaProtocolSmoke {
         let actualStartup = YadeaProtocol.startup(year: 2026, month: 11, day: 27, hour: 4, minute: 5, second: 6)
         expect(actualStartup == expectedStartup, "startup frame bytes mismatch")
         expect(YadeaProtocol.end() == end, "end frame bytes mismatch")
+    }
+
+    private static func testNavEndAndPresets() {
+        let navEnd = hex("59 44 3C 00 00 00 08 11 00 00 00 00 55 4B 4A")
+        expect(YadeaProtocol.navEnd() == navEnd, "NAV_END 0x11 frame bytes mismatch")
+
+        expect(YadeaFPSPreset.auto.resolvedFPS(dashboardMaxFPS: 0) == 10, "auto FPS falls back to 10")
+        expect(YadeaFPSPreset.auto.resolvedFPS(dashboardMaxFPS: 30) == 20, "auto FPS clamps to 20")
+        expect(YadeaFPSPreset.auto.resolvedFPS(dashboardMaxFPS: 3) == 5, "auto FPS clamps to 5")
+        expect(YadeaFPSPreset.fps15.resolvedFPS(dashboardMaxFPS: 10) == 15, "fixed preset ignores dashboard max")
+
+        expect(YadeaQualityPreset.smooth.targetBytes < YadeaQualityPreset.balanced.targetBytes,
+               "smooth target must be smaller than balanced")
+        expect(YadeaQualityPreset.balanced.targetBytes < YadeaQualityPreset.clear.targetBytes,
+               "balanced target must be smaller than clear")
+        expect(YadeaQualityPreset.high.targetBytes > YadeaQualityPreset.clear.targetBytes,
+               "high target must be larger than clear")
+        expect(min(YadeaQualityPreset.high.targetBytes, YadeaProtocol.imageHardLimit) == YadeaProtocol.imageHardLimit,
+               "high preset must be clamped by the dashboard hard limit")
+        expect(YadeaQualityPreset.smooth.qualities.count == 4 && YadeaQualityPreset.balanced.qualities.count == 5,
+               "quality ladders mismatch")
     }
 
     private static func testReplyReaderSplitCoalescedAndChecksumMismatch() {
@@ -177,6 +199,7 @@ struct YadeaProtocolSmoke {
                     try expect(try readCommand() == 0x1F, "expected startup heartbeat 0x1F")
                     try expect(try readCommand() == 0x10, "expected startup start 0x10")
                     try client.write(startReply)
+                    try expect(try readCommand() == 0x11, "expected teardown NAV_END 0x11")
                     try expect(try readCommand() == 0x13, "expected teardown end 0x13")
                     try client.write(endReply)
                 } catch {

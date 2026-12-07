@@ -350,6 +350,11 @@ final class NativeReceiver {
                 let initial = endpointProvider()
                 self.yadea.start(localAddress: initial.local, targetAddress: initial.target,
                     controlPort: configuration.yadeaControlPort, videoPort: configuration.yadeaVideoPort,
+                    fpsPreset: configuration.yadeaFPSPreset,
+                    qualityPreset: configuration.yadeaQualityPreset,
+                    scale: configuration.yadeaScalePercent / 100,
+                    vertical: configuration.yadeaVerticalPercent / 100,
+                    autoReconnect: configuration.yadeaAutoReconnect,
                     endpointProvider: endpointProvider,
                     onState: { [weak self] in self?.onYadeaState?($0) },
                     onLog: { [weak self] in self?.log($0) },

@@ -92,6 +92,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let wifiPathMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
     private var networkStartupTask: Task<Void, Never>?
     private var waitingForNetwork = false
+    private var allowBackgroundNetworkStartup = false
+    private var controlConnectedInSession = false
     private var networkRestartCount = 0
     private var localStartupID: UUID?
     private let aspectRatioControl = ChoiceMenu(items: [CWL("预设比例")] + ReceiverConfiguration.aspectRatios.map(\.title))
@@ -331,10 +333,16 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaPausePreviewSwitch = UISwitch()
     private let yadeaAutoStartSwitch = UISwitch()
     private let yadeaBLEKeepAliveSwitch = UISwitch()
-    private let yadeaTelemetrySwitch = UISwitch()
-    private let yadeaCaptureSwitch = UISwitch()
+    private let yadeaAnalysisSwitch = UISwitch()
     private let yadeaBMSCardOverlaySwitch = UISwitch()
     private let yadeaFullScreenSwitch = UISwitch()
+    private let yadeaFPSControl = ChoiceMenu(items: YadeaFPSPreset.allCases.map(\.title))
+    private let yadeaQualityControl = ChoiceMenu(items: YadeaQualityPreset.allCases.map(\.title))
+    private let yadeaAutoReconnectSwitch = UISwitch()
+    private let yadeaScaleSlider = UISlider()
+    private let yadeaScaleValue = UILabel()
+    private let yadeaVerticalSlider = UISlider()
+    private let yadeaVerticalValue = UILabel()
     private let yadeaMirrorBridge = YadeaMirrorBridgeServer()
     private let yadeaBLE = YadeaVehicleBLEClient()
     private var yadeaBLEObserverToken: UUID?
@@ -348,6 +356,16 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private var selectedYadeaMirrorFraming: YadeaMirrorFraming {
         let index = yadeaMirrorFramingControl.selectedSegmentIndex
         return YadeaMirrorFraming.allCases.indices.contains(index) ? YadeaMirrorFraming.allCases[index] : .portraitTopCrop
+    }
+    private var selectedYadeaFPSPreset: YadeaFPSPreset {
+        let presets = YadeaFPSPreset.allCases
+        let index = max(0, min(yadeaFPSControl.selectedSegmentIndex, presets.count - 1))
+        return presets[index]
+    }
+    private var selectedYadeaQualityPreset: YadeaQualityPreset {
+        let presets = YadeaQualityPreset.allCases
+        let index = max(0, min(yadeaQualityControl.selectedSegmentIndex, presets.count - 1))
+        return presets[index]
     }
     private func updateYadeaStatus(_ message: String) {
         yadeaStatus.text = message; yadeaCardStatus.text = message
@@ -659,6 +677,60 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         case .stop:
             pendingRestartReason = nil
             stop()
+        }
+    }
+
+    @MainActor var isProjectionRunningOrWaiting: Bool { running || waitingForNetwork }
+
+    @MainActor var isBackgroundProjectionEstablished: Bool {
+        running && !waitingForNetwork && controlConnectedInSession && (!keepAliveSwitch.isOn || keepAlive.isRunning)
+    }
+
+    @MainActor
+    func retryBackgroundKeepAliveIfNeeded() {
+        guard running, keepAliveSwitch.isOn, !keepAlive.isRunning else { return }
+        if keepAlive.start() {
+            log(CWL("后台保持已在后台启动期间重试"))
+        }
+    }
+
+    /// Shortcuts/Siri start-stop that also works while the app is locked in the background.
+    @MainActor
+    func handleBackgroundProjectionCommand(_ command: String) {
+        loadViewIfNeeded()
+        if command == "stop" {
+            allowBackgroundNetworkStartup = false
+            pendingRestartReason = nil
+            guard running || waitingForNetwork else { return }
+            log(CWL("收到快捷指令：停止 CarWithin 投屏"))
+            stop()
+            return
+        }
+        guard command == "start" else { return }
+        let state = UIApplication.shared.applicationState == .active ? CWL("前台") : CWL("后台/锁屏")
+        log(CWL("收到快捷指令：启动 CarWithin 投屏（应用状态：{1}）", [state]))
+        guard !running, !waitingForNetwork else { return }
+        if identity == nil {
+            loadIdentity()
+            if identity == nil {
+                log(CWL("锁屏后台启动失败：无法读取 MFi 身份。请先解锁打开一次 CarWithin 完成钥匙串权限迁移。"))
+                return
+            }
+        }
+        if keepAliveSwitch.isOn, !keepAlive.isRunning { _ = keepAlive.start() }
+        if (passwordField.text ?? "").isEmpty {
+            passwordLoadedForSSID = nil
+            loadWiFiPassword()
+        }
+        allowBackgroundNetworkStartup = true
+        if presentedViewController != nil { dismiss(animated: false) }
+        instrumentAutoStartSuppressed = nil
+        modeControl.selectedSegmentIndex = 1
+        modeChanged()
+        toggleReceiver()
+        if !running, !waitingForNetwork {
+            allowBackgroundNetworkStartup = false
+            endProjectionActivity()
         }
     }
 
@@ -1157,7 +1229,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720)
         ])
         receiver.onLog = { [weak self] in self?.log($0) }; bluetooth.onLog = { [weak self] in self?.log($0) }
-        receiver.onControlConnected = { [weak self] in self?.sameDevice.didConnectControl() }
+        receiver.onControlConnected = { [weak self] in
+            self?.sameDevice.didConnectControl()
+            self?.controlConnectedInSession = true
+        }
         receiver.onFirstBrowserVideo = { [weak self] in
             guard let self, self.running, self.outputMode == .browser, self.browserBackgroundRecovery != .ready else { return }
             self.browserBackgroundRecovery = .ready
@@ -1953,6 +2028,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         if outputMode == .yadea {
             config.yadeaAddress = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            config.yadeaFPSPreset = selectedYadeaFPSPreset
+            config.yadeaQualityPreset = selectedYadeaQualityPreset
+            config.yadeaScalePercent = Double(yadeaScaleSlider.value) * 100
+            config.yadeaVerticalPercent = Double(yadeaVerticalSlider.value) * 100
+            config.yadeaAutoReconnect = yadeaAutoReconnectSwitch.isOn
             config.yadeaControlPort = UInt16((yadeaControlPortField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             config.yadeaVideoPort = UInt16((yadeaVideoPortField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         }
@@ -2584,6 +2664,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             running = true; modeControl.isEnabled = false; setEditing(false)
             antBMS.recordingVehicleName = headUnitOutput.selectedTitle
             antBMS.setReceiving(true)
+            controlConnectedInSession = false
             startButton.setTitle(CWL("停止 CarPlay"), for: .normal)
             startButton.configuration?.image = UIImage(systemName: "stop.fill")
             statusLabel.text = CWL("正在启动本机 CarPlay…")
@@ -2751,7 +2832,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard !Task.isCancelled, let self else { return }
                 let address = self.localCarPlayAddress
-                if let address, address == candidate, UIApplication.shared.applicationState == .active {
+                if let address, address == candidate,
+                   (UIApplication.shared.applicationState == .active || self.allowBackgroundNetworkStartup) {
                     self.waitingForNetwork = false
                     self.modeControl.isEnabled = true
                     self.setEditing(true)
@@ -2811,6 +2893,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         networkStartupTask?.cancel()
         networkStartupTask = nil
         waitingForNetwork = false
+        allowBackgroundNetworkStartup = false
+        controlConnectedInSession = false
         clearStartupHint()
         airPlayReady = false
         airPlayItemObservation = nil
@@ -2940,19 +3024,27 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     @objc private func yadeaBLEKeepAliveChanged() {
         UserDefaults.standard.set(yadeaBLEKeepAliveSwitch.isOn, forKey: "yadeaBLEKeepAlive")
     }
-    @objc private func yadeaTelemetryChanged() {
-        UserDefaults.standard.set(yadeaTelemetrySwitch.isOn, forKey: "yadeaTelemetryEnabled")
-        yadeaBLE.telemetryEnabled = yadeaTelemetrySwitch.isOn
-        if !yadeaTelemetrySwitch.isOn, !yadeaCaptureSwitch.isOn, !yadeaBLEKeepAliveSwitch.isOn {
+    @objc private func yadeaAnalysisChanged() {
+        let enabled = yadeaAnalysisSwitch.isOn
+        UserDefaults.standard.set(enabled, forKey: "yadeaAnalysisEnabled")
+        yadeaBLE.telemetryEnabled = enabled
+        CaptureLogger.shared.isEnabled = enabled
+        if enabled, yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected {
+            yadeaBLE.reconnectSaved()
+        }
+        if !enabled, !yadeaBLEKeepAliveSwitch.isOn {
             yadeaBLE.disconnect()
         }
     }
-    @objc private func yadeaCaptureChanged() {
-        UserDefaults.standard.set(yadeaCaptureSwitch.isOn, forKey: "yadeaCaptureEnabled")
-        CaptureLogger.shared.isEnabled = yadeaCaptureSwitch.isOn
-        if !yadeaTelemetrySwitch.isOn, !yadeaCaptureSwitch.isOn, !yadeaBLEKeepAliveSwitch.isOn {
-            yadeaBLE.disconnect()
-        }
+    @objc private func yadeaTuningChanged() {
+        let defaults = UserDefaults.standard
+        defaults.set(selectedYadeaFPSPreset.rawValue, forKey: "yadeaFPSPreset")
+        defaults.set(selectedYadeaQualityPreset.rawValue, forKey: "yadeaQualityPreset")
+        defaults.set(yadeaAutoReconnectSwitch.isOn, forKey: "yadeaAutoReconnect")
+        defaults.set(Double(yadeaScaleSlider.value) * 100, forKey: "yadeaScalePercent")
+        defaults.set(Double(yadeaVerticalSlider.value) * 100, forKey: "yadeaVerticalPercent")
+        yadeaScaleValue.text = String(format: "%.0f%%", Double(yadeaScaleSlider.value) * 100)
+        yadeaVerticalValue.text = String(format: "%+.0f%%", Double(yadeaVerticalSlider.value) * 100)
     }
     @objc private func yadeaBMSCardOverlayChanged() {
         UserDefaults.standard.set(yadeaBMSCardOverlaySwitch.isOn, forKey: "yadeaBMSCardOverlay")
@@ -2972,10 +3064,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private func startYadeaBLEKeepAliveIfNeeded() {
         let defaults = UserDefaults.standard
-        let telemetry = defaults.bool(forKey: "yadeaTelemetryEnabled")
-        let capture = defaults.bool(forKey: "yadeaCaptureEnabled")
+        let analysis = defaults.bool(forKey: "yadeaAnalysisEnabled")
         let keepAlive = defaults.bool(forKey: "yadeaBLEKeepAlive")
-        guard telemetry || capture || keepAlive,
+        guard analysis || keepAlive,
               yadeaBLE.savedDeviceID != nil, !yadeaBLE.isConnected else { return }
         log(CWL("雅迪分析/保活开启：连接车辆蓝牙"))
         yadeaBLE.reconnectSaved()
@@ -3140,6 +3231,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         yadeaAddressField.isEnabled = value
         yadeaControlPortField.isEnabled = value
         yadeaVideoPortField.isEnabled = value
+        yadeaFPSControl.isEnabled = value
+        yadeaQualityControl.isEnabled = value
+        yadeaAutoReconnectSwitch.isEnabled = value
+        yadeaScaleSlider.isEnabled = value
+        yadeaVerticalSlider.isEnabled = value
         ninebotVehicleAutoWakeSwitch.isEnabled = value
         zxmotoAddressField.isEnabled = value
         zxmotoPortField.isEnabled = value
@@ -3533,12 +3629,34 @@ extension ReceiverViewController {
         yadeaAutoStartSwitch.addTarget(self, action: #selector(yadeaAutoStartChanged), for: .valueChanged)
         yadeaBLEKeepAliveSwitch.isOn = defaults.object(forKey: "yadeaBLEKeepAlive") as? Bool ?? false
         yadeaBLEKeepAliveSwitch.addTarget(self, action: #selector(yadeaBLEKeepAliveChanged), for: .valueChanged)
-        yadeaTelemetrySwitch.isOn = defaults.bool(forKey: "yadeaTelemetryEnabled")
-        yadeaTelemetrySwitch.addTarget(self, action: #selector(yadeaTelemetryChanged), for: .valueChanged)
-        yadeaCaptureSwitch.isOn = defaults.bool(forKey: "yadeaCaptureEnabled")
-        yadeaCaptureSwitch.addTarget(self, action: #selector(yadeaCaptureChanged), for: .valueChanged)
-        yadeaBLE.telemetryEnabled = yadeaTelemetrySwitch.isOn
-        CaptureLogger.shared.isEnabled = yadeaCaptureSwitch.isOn
+        if defaults.object(forKey: "yadeaAnalysisEnabled") == nil {
+            let legacy = defaults.bool(forKey: "yadeaTelemetryEnabled") || defaults.bool(forKey: "yadeaCaptureEnabled")
+            defaults.set(legacy, forKey: "yadeaAnalysisEnabled")
+        }
+        defaults.removeObject(forKey: "yadeaTelemetryEnabled")
+        defaults.removeObject(forKey: "yadeaCaptureEnabled")
+        yadeaAnalysisSwitch.isOn = defaults.bool(forKey: "yadeaAnalysisEnabled")
+        yadeaAnalysisSwitch.addTarget(self, action: #selector(yadeaAnalysisChanged), for: .valueChanged)
+        let savedFPSPreset = YadeaFPSPreset(rawValue: defaults.string(forKey: "yadeaFPSPreset") ?? "") ?? .auto
+        yadeaFPSControl.selectedSegmentIndex = YadeaFPSPreset.allCases.firstIndex(of: savedFPSPreset) ?? 0
+        yadeaFPSControl.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        let savedQualityPreset = YadeaQualityPreset(rawValue: defaults.string(forKey: "yadeaQualityPreset") ?? "") ?? .clear
+        yadeaQualityControl.selectedSegmentIndex = YadeaQualityPreset.allCases.firstIndex(of: savedQualityPreset) ?? 2
+        yadeaQualityControl.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        yadeaAutoReconnectSwitch.isOn = defaults.object(forKey: "yadeaAutoReconnect") as? Bool ?? true
+        yadeaAutoReconnectSwitch.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        yadeaScaleSlider.minimumValue = 0.7
+        yadeaScaleSlider.maximumValue = 1.4
+        yadeaScaleSlider.value = Float((defaults.object(forKey: "yadeaScalePercent") as? Double ?? 100) / 100)
+        yadeaScaleSlider.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        yadeaVerticalSlider.minimumValue = -0.4
+        yadeaVerticalSlider.maximumValue = 0.4
+        yadeaVerticalSlider.value = Float((defaults.object(forKey: "yadeaVerticalPercent") as? Double ?? 0) / 100)
+        yadeaVerticalSlider.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        yadeaScaleValue.text = String(format: "%.0f%%", Double(yadeaScaleSlider.value) * 100)
+        yadeaVerticalValue.text = String(format: "%+.0f%%", Double(yadeaVerticalSlider.value) * 100)
+        yadeaBLE.telemetryEnabled = yadeaAnalysisSwitch.isOn
+        CaptureLogger.shared.isEnabled = yadeaAnalysisSwitch.isOn
         yadeaBMSCardOverlaySwitch.isOn = defaults.bool(forKey: "yadeaBMSCardOverlay")
         yadeaBMSCardOverlaySwitch.addTarget(self, action: #selector(yadeaBMSCardOverlayChanged), for: .valueChanged)
         antBMS.vehicleOverlayEnabled = yadeaBMSCardOverlaySwitch.isOn
@@ -4879,6 +4997,22 @@ extension ReceiverViewController {
         }
     }
 
+    private func yadeaLaunchAutomationPage() -> SettingsPageController {
+        page(CWL("雅迪锁屏后台自动开投")) { [unowned self] in
+            [SettingsSection(footer: CWL("已支持锁屏后台直接启动投屏（无需解锁打开 App 界面）。请确保已在系统「设置 → 通用 → 车载 CarPlay → CarWithin」开启「锁定时允许使用 CarPlay」，并开启本 App「后台保持」。更新后首次请先在解锁状态下打开一次 CarWithin，以升级钥匙串后台读取权限。"), [
+                .guide(CWL("1. 创建无线局域网自动化"), icon: ("wifi", .systemBlue),
+                       CWL("打开 iPhone「快捷指令 → 自动化 → +」，选择「无线局域网」，点击「选取」并勾选雅迪仪表热点（如 YD…ICM），保持「加入时」触发，选择「立即运行」并关闭「运行时通知」。")),
+                .guide(CWL("2. 添加启动投屏操作"), icon: ("play.circle.fill", .systemGreen),
+                       CWL("点「下一步 → 新建空白自动化」，搜索并添加「启动 CarWithin 投屏」动作（iOS 17 及以上，支持锁屏后台无感启动；请勿用打开 URL），点击完成。")),
+                .guide(CWL("3. 可选：离开热点自动停止"), icon: ("stop.circle", .systemOrange),
+                       CWL("如需离车后自动省电停止，可再建一条自动化：同样选雅迪热点并改选「离开时」立即运行，添加「停止 CarWithin 投屏」。")),
+                .externalLink(CWL("打开快捷指令"), icon: ("arrow.up.forward.app", .systemIndigo)) { [weak self] in
+                    self?.openShortcutsForBikeLaunch()
+                }
+            ])]
+        }
+    }
+
     private func openShortcutsForBikeLaunch() {
         guard let navigation = settingsNavigation else { return }
         UIApplication.shared.open(URL(string: "shortcuts://")!) { [weak self, weak navigation] opened in
@@ -5056,8 +5190,7 @@ extension ReceiverViewController {
     private func yadeaOutputSections() -> [SettingsSection] {
         yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
         yadeaFullScreenSwitch.isEnabled = !running
-        yadeaTelemetrySwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaTelemetryEnabled")
-        yadeaCaptureSwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaCaptureEnabled")
+        yadeaAnalysisSwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaAnalysisEnabled")
         var rows: [SettingsRow] = [
             .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
             .field(CWL("控制 TCP 端口"), yadeaControlPortField, placeholder: String(YadeaProtocol.controlPort)),
@@ -5091,11 +5224,18 @@ extension ReceiverViewController {
             SettingsSection(CWL("屏幕镜像直投（高德/百度电动车路线）"), footer: CWL("解决 Apple CarPlay 没有两轮车路线的问题：点首页雅迪卡片的「屏幕镜像直投」，或在控制中心长按「屏幕录制 → CarWithin 雅迪投屏」开始直播，再切到高德/百度地图电动车模式即可。推荐横屏导航，或使用「竖屏导航裁切」保留顶部转向条并放大地图。注意：屏幕镜像需保持手机亮屏（可调低亮度省电），如需锁屏熄屏导航请用 CarPlay 模式。"), [
                 .control(CWL("镜像画面适配"), icon: ("aspectratio", .systemOrange), yadeaMirrorFramingControl)
             ]),
-            SettingsSection(CWL("分析功能（默认关闭）"), footer: CWL("BLE 遥测和协议抓包只用于分析。关闭时不会自动连接车辆蓝牙、不解析或记录遥测、不写抓包文件；Wi-Fi 投屏和基础 BLE/Wi-Fi 连接不受影响。"), [
-                .control(CWL("BLE 整车遥测（分析）"), icon: ("waveform.path.ecg", .systemTeal), yadeaTelemetrySwitch),
-                .control(CWL("BLE + Wi-Fi 协议抓包（分析）"), icon: ("square.and.arrow.up", .systemPurple), yadeaCaptureSwitch)
+            SettingsSection(CWL("投屏画面与传输"), footer: CWL("目标帧率「自动」跟随仪表 0x20 上报的 maxFPS（夹在 5–20）。画质档位越小，单帧 JPEG 越小、分片越少，Wi-Fi 抖动时更稳。画面默认铺满仪表；缩放与上下位置用来避开状态栏和黄色 P 指示，正值向上移。"), [
+                .page(CWL("锁屏后台自动开投（快捷指令）"), icon: ("bolt.car.fill", .systemBlue)) { [unowned self] in
+                    self.yadeaLaunchAutomationPage()
+                },
+                .control(CWL("目标帧率"), icon: ("gauge.with.dots.needle.67percent", .systemGreen), yadeaFPSControl),
+                .control(CWL("画质与抗卡顿"), icon: ("sparkles.tv", .systemOrange), yadeaQualityControl),
+                .control(CWL("断线自动重连"), icon: ("arrow.triangle.2.circlepath", .systemBlue), yadeaAutoReconnectSwitch),
+                .slider(CWL("画面缩放"), yadeaScaleSlider, value: yadeaScaleValue),
+                .slider(CWL("上下位置"), yadeaVerticalSlider, value: yadeaVerticalValue)
             ]),
-            SettingsSection(CWL("蓝牙整车遥测（电量 / 车速 / 数据记录）"), footer: CWL("通过低功耗蓝牙（BLE）只读采集雅迪整车状态报文（车速、精准 SOC、电压、电流、功率、电池温度、剩余续航、总里程、故障码），支持自动从广播提取 MAC 推算热点密码，以及一键导出 CSV 数据用于骑行分析。协议抓包同时记录 BLE 与 Wi-Fi TCP/UDP 帧头。"), [
+            SettingsSection(CWL("分析功能（默认关闭）"), footer: CWL("开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。"), [
+                .control(CWL("BLE 遥测 + Wi-Fi 抓包"), icon: ("waveform.path.ecg", .systemTeal), yadeaAnalysisSwitch),
                 .action(CWL("导出 BLE + Wi-Fi 协议抓包"), icon: ("square.and.arrow.up", .systemBlue), detail: { CaptureLogger.shared.summary }) { [unowned self] in
                     self.exportYadeaCapture()
                 },
@@ -5110,7 +5250,7 @@ extension ReceiverViewController {
             ]),
             SettingsSection(CWL("使用说明"), [
                 .guide(CWL("热点与端口"), icon: ("wifi", .systemOrange),
-                       CWL("雅迪仪表使用 TCP 8888 控制握手与 1 Hz 心跳、UDP 8889 分片传输 JPEG 画面（单帧上限 80 KiB），分辨率和帧率由仪表自动协商。声音沿用 iPhone 或车辆蓝牙媒体音频，操作在 iPhone 上完成。")),
+                       CWL("雅迪仪表使用 TCP 8888 控制握手与 1 Hz 心跳、UDP 8889 分片传输 JPEG 画面（单帧上限由画质档位决定），分辨率和帧率由仪表自动协商。声音沿用 iPhone 或车辆蓝牙媒体音频，操作在 iPhone 上完成。")),
                 .guide(CWL("如何获取热点密码"), icon: ("info.circle", .systemBlue),
                        CWL("如果不知道 YD…ICM 热点的密码，可点上方「推算雅迪热点与密码」，输入车辆蓝牙 MAC 地址（如 AA:01:02:03:04:05）即可自动算出热点名称与 Yadea@… 密码并一键保存为 Wi-Fi 预设。"))
             ])

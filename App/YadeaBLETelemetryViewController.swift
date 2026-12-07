@@ -54,9 +54,10 @@ final class YadeaBLETelemetryViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // Opening this page is an explicit opt-in to BLE telemetry analysis.
+        // Opening this page is an explicit opt-in to Yadea analysis (telemetry + capture).
         client.telemetryEnabled = true
-        UserDefaults.standard.set(true, forKey: "yadeaTelemetryEnabled")
+        UserDefaults.standard.set(true, forKey: "yadeaAnalysisEnabled")
+        CaptureLogger.shared.isEnabled = true
         tableView.cellLayoutMarginsFollowReadableWidth = true
         tableView.estimatedRowHeight = 52
         tableView.rowHeight = UITableView.automaticDimension

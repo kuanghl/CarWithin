@@ -56,6 +56,11 @@ struct ReceiverConfiguration {
     var yadeaAddress: String?
     var yadeaControlPort: UInt16 = YadeaProtocol.controlPort
     var yadeaVideoPort: UInt16 = YadeaProtocol.videoPort
+    var yadeaFPSPreset: YadeaFPSPreset = .auto
+    var yadeaQualityPreset: YadeaQualityPreset = .clear
+    var yadeaScalePercent: Double = 100
+    var yadeaVerticalPercent: Double = 0
+    var yadeaAutoReconnect = true
     var zxmotoAddress: String?
     var zxmotoPort: UInt16 = 11111
     var tailingPhoneInfo: TailingPhoneInfo?
