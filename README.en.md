@@ -36,6 +36,13 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - High quality now targets the 80 KiB protocol limit; English translations were added for the new settings copy.
 - Ninebot 7-inch reconnect timeouts now use the shared constant, with a comment for conversation rollover.
 
+## Upstream 1.0.11
+
+- Added experimental presets for TAILG 7-inch, Zontes 150D, and ZEEHO AE3 / AE3i 5-inch dashboards.
+- Corrected the initial canvas for ZEEHO AE5i Pro and the generic 2024 Benelli 552X preset.
+- Improved reconnects for Ninebot 5- and 7-inch dashboards, handling of Shouqu connection loss, and auto-start after CFMoto and ZEEHO 6.2-inch recovery timeouts.
+- Live Activities are off by default on new installations. Existing preferences are retained.
+
 ## What’s new in 1.0.17
 
 - Merged upstream CarWithin-main: Ninebot 5/7-inch reconnect and KCP conversation recovery, optional Bluetooth frame logging, ZEEHO AE5i/AE5i Pro 1024×484 full-screen canvas fix, and Android battery settings/BMS record updates.
@@ -334,10 +341,10 @@ CarWithin is based on tds-car-kit. The combined distribution is licensed under A
 
 CarWithin started as a small side project. Thank you to everyone who shared their experience and helped me spot device compatibility and display issues. If CarWithin has been useful to you, you're welcome to buy me a coffee to support ongoing development, testing, and maintenance.
 
-| Alipay QR code | WeChat appreciation code |
-| :---: | :---: |
-| <img src="docs/support/alipay.png" alt="Alipay QR code" width="156"> | <img src="docs/support/wechat.png" alt="WeChat appreciation code" width="156"> |
-| [Open the Alipay link](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [View the full-size WeChat code](docs/support/wechat.png) |
+| Alipay QR code | WeChat appreciation code | Douyin QR code |
+| :---: | :---: | :---: |
+| <img src="docs/support/alipay.png" alt="Alipay QR code" width="200"> | <img src="docs/support/wechat.png" alt="WeChat appreciation code" width="200"> | <img src="docs/support/douyin.png" alt="Douyin QR code" width="200"> |
+| [Open the Alipay link](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [View the full-size WeChat code](docs/support/wechat.png) | [Follow on Douyin](https://v.douyin.com/x64M2NbYj0A/) |
 
 Contributions are entirely optional. Downloads, features, and updates are available to everyone. Starring the project, sharing it, and reporting issues are also ways to help.
 

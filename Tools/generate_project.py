@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a dependency-free Xcode project for the native iPad/Catalyst app."""
+"""Generate an Xcode project with the local EasyConn core package for the native iPad/Catalyst app."""
 import pathlib, hashlib, json, os, plistlib, subprocess
 root = pathlib.Path(__file__).resolve().parents[1]
 project = root / 'TDSCarKit.xcodeproj'; project.mkdir(exist_ok=True)
@@ -11,14 +11,18 @@ build_version = str(app_info.get('CFBundleVersion', '1'))
 local_settings = {}
 existing = project / 'project.pbxproj'
 if existing.exists():
-    converted = subprocess.run(['plutil', '-convert', 'xml1', '-o', '-', str(existing)],
-                               check=True, capture_output=True)
-    previous = plistlib.loads(converted.stdout)['objects']
-    for item in previous.values():
-        if item.get('isa') == 'PBXNativeTarget' and item.get('name') == 'TDSCarKit':
-            configs = previous[item['buildConfigurationList']]['buildConfigurations']
-            local_settings = {previous[key]['name']: previous[key]['buildSettings'] for key in configs}
-            break
+    try:
+        converted = subprocess.run(['plutil', '-convert', 'xml1', '-o', '-', str(existing)],
+                                   check=True, capture_output=True)
+        previous = plistlib.loads(converted.stdout)['objects']
+        for item in previous.values():
+            if item.get('isa') == 'PBXNativeTarget' and item.get('name') == 'TDSCarKit':
+                configs = previous[item['buildConfigurationList']]['buildConfigurations']
+                local_settings = {previous[key]['name']: previous[key]['buildSettings'] for key in configs}
+                break
+    except (FileNotFoundError, subprocess.CalledProcessError, plistlib.InvalidFileException, KeyError):
+        # Non-macOS hosts and legacy project files cannot be read; generate with defaults.
+        local_settings = {}
 def uid(name): return hashlib.sha1(name.encode()).hexdigest()[:24].upper()
 def q(value): return json.dumps(str(value))
 objects = []
@@ -117,7 +121,10 @@ products = add('products', f'isa = PBXGroup; name = Products; children = ({produ
 add('group', f'isa = PBXGroup; children = ({",".join(refs + [products])},); sourceTree = "<group>";')
 add('sources', f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ({",".join(builds)},); runOnlyForDeploymentPostprocessing = 0;')
 add('resources', f'isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ({",".join(resource_builds)},); runOnlyForDeploymentPostprocessing = 0;')
-add('frameworks', 'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
+package_ref = add('easyconn-package', 'isa = XCLocalSwiftPackageReference; relativePath = Vendor/OpenCfMotoKit;')
+package_product = add('easyconn-product', f'isa = XCSwiftPackageProductDependency; package = {package_ref}; productName = OpenCfMotoCore;')
+package_build = add('easyconn-build', f'isa = PBXBuildFile; productRef = {package_product};')
+add('frameworks', f'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ({package_build},); runOnlyForDeploymentPostprocessing = 0;')
 add('embed-extensions', f'isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = ({broadcast_embed},{widget_embed},); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0;')
 add('broadcast-sources', f'isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ({",".join(broadcast_builds)},); runOnlyForDeploymentPostprocessing = 0;')
 add('broadcast-frameworks', 'isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;')
@@ -190,8 +197,8 @@ broadcast_proxy = add('broadcast-proxy', f'isa = PBXContainerItemProxy; containe
 broadcast_dep = add('broadcast-dep', f'isa = PBXTargetDependency; target = {uid("broadcast-target")}; targetProxy = {broadcast_proxy};')
 add('broadcast-target', f'isa = PBXNativeTarget; name = TDSCarKitBroadcast; productName = TDSCarKitBroadcast; productReference = {broadcast_product}; productType = "com.apple.product-type.app-extension"; buildConfigurationList = {uid("broadcastconfigs")}; buildPhases = ({uid("broadcast-sources")},{uid("broadcast-frameworks")},{uid("broadcast-resources")},); buildRules = (); dependencies = ();')
 add('widget-target', f'isa = PBXNativeTarget; name = ProjectionWidget; productName = ProjectionWidget; productReference = {widget_product}; productType = "com.apple.product-type.app-extension"; buildConfigurationList = {uid("widget-configs")}; buildPhases = ({uid("widget-sources")},{uid("widget-resources")},); buildRules = (); dependencies = ();')
-add('target',f'isa = PBXNativeTarget; name = TDSCarKit; productName = TDSCarKit; productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {uid("targetconfigs")}; buildPhases = ({uid("sources")},{uid("frameworks")},{uid("resources")},{uid("embed-extensions")},); buildRules = (); dependencies = ({broadcast_dep},{uid("widget-dependency")},);')
-add('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 1600; }}; buildConfigurationList = {uid("projectconfigs")}; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans", en, Base); mainGroup = {uid("group")}; productRefGroup = {products}; projectDirPath = ""; projectRoot = ""; targets = ({uid("target")},{uid("broadcast-target")},{uid("widget-target")},);')
+add('target',f'isa = PBXNativeTarget; name = TDSCarKit; productName = TDSCarKit; packageProductDependencies = ({package_product},); productReference = {product}; productType = "com.apple.product-type.application"; buildConfigurationList = {uid("targetconfigs")}; buildPhases = ({uid("sources")},{uid("frameworks")},{uid("resources")},{uid("embed-extensions")},); buildRules = (); dependencies = ({broadcast_dep},{uid("widget-dependency")},);')
+add('project',f'isa = PBXProject; attributes = {{ LastUpgradeCheck = 1600; }}; buildConfigurationList = {uid("projectconfigs")}; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans", en, Base); mainGroup = {uid("group")}; productRefGroup = {products}; projectDirPath = ""; projectRoot = ""; packageReferences = ({package_ref},); targets = ({uid("target")},{uid("broadcast-target")},{uid("widget-target")},);')
 (project/'project.pbxproj').write_text('// !$*UTF8*$!\n{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {\n'+'\n'.join(objects)+f'\n}}; rootObject = {uid("project")}; }}\n')
 schemes=project/'xcshareddata/xcschemes';schemes.mkdir(parents=True,exist_ok=True)
 reference=f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{uid("target")}" BuildableName="TDSCarKit.app" BlueprintName="TDSCarKit" ReferencedContainer="container:TDSCarKit.xcodeproj"/>'

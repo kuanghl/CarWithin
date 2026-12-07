@@ -53,6 +53,7 @@ struct ReceiverConfiguration {
     var ninebotAddress: String?
     var ninebotMode: NinebotOutput.Mode = .fiveInch
     var tailingAddress: String?
+    var tailingSevenAddress: String?
     var yadeaAddress: String?
     var yadeaControlPort: UInt16 = YadeaProtocol.controlPort
     var yadeaVideoPort: UInt16 = YadeaProtocol.videoPort
@@ -226,7 +227,7 @@ struct ReceiverConfiguration {
                 throw ConfigurationError(CWL("请输入有效的九号仪表 IPv4 地址，与本机 IP 不同。"))
             }
         }
-        if let tailingAddress {
+        if let tailingAddress = tailingAddress ?? tailingSevenAddress {
             var target = in_addr()
             guard inet_pton(AF_INET, tailingAddress, &target) == 1, tailingAddress != address,
                   !tailingAddress.hasPrefix("127."), !tailingAddress.hasPrefix("0."),

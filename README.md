@@ -36,6 +36,13 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 - 「高画质」目标体积改为协议硬上限 80 KiB；补全新设置文案的英文翻译。
 - 九号 7 寸回连超时统一使用共享常量，并补充会话切换注释。
 
+## 上游 1.0.11 更新
+
+- 新增台铃 7 寸与升仕 150D 实验档，以及极核 AE3／AE3i 5 寸实验档。
+- 修正极核 AE5i Pro 和贝纳利 552X 24 款通用档的初始画布。
+- 改善九号 5／7 寸回连、首驱断线处理，以及春风和极核 6.2 寸回连超时后的自动启动。
+- 新安装默认关闭灵动岛与实时活动，已保存的设置继续生效。
+
 ## 1.0.17 更新
 
 - 合并上游 CarWithin-main：九号 5/7 寸断线重连与 KCP 会话恢复、可选蓝牙逐帧日志、极核 AE5i/AE5i Pro 1024×484 全屏画布修正，以及 Android 电池设置与 BMS 记录更新。
@@ -358,10 +365,10 @@ CarWithin 基于 tds-car-kit，完整组合程序按 AGPL-3.0-only 分发。原�
 
 CarWithin 最初是我出于兴趣做的小工具。感谢大家分享自己的使用体验，帮我发现了不少设备兼容和投屏问题。如果它对你有帮助，欢迎请我喝杯咖啡，支持后续的开发、测试和维护。
 
-| 支付宝收款码 | 微信赞赏码 |
-| :---: | :---: |
-| <img src="docs/support/alipay.png" alt="支付宝收款码" width="156"> | <img src="docs/support/wechat.png" alt="微信赞赏码" width="156"> |
-| [打开支付宝链接](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [查看微信赞赏码大图](docs/support/wechat.png) |
+| 支付宝收款码 | 微信赞赏码 | 抖音关注码 |
+| :---: | :---: | :---: |
+| <img src="docs/support/alipay.png" alt="支付宝收款码" width="200"> | <img src="docs/support/wechat.png" alt="微信赞赏码" width="200"> | <img src="docs/support/douyin.png" alt="抖音关注码" width="200"> |
+| [打开支付宝链接](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [查看微信赞赏码大图](docs/support/wechat.png) | [关注作者（抖音）](https://v.douyin.com/x64M2NbYj0A/) |
 
 赞赏完全自愿，下载、使用和更新照常。点个 Star、分享项目或反馈问题，也都是支持。
 
