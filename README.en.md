@@ -43,7 +43,7 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - Added a unified BLE + Wi-Fi protocol capture: `CaptureLogger` persists records, `CaptureRecord` defines the JSONL format, `BLEHooks` taps GATT callbacks, and `WiFiHooks` taps TCP 8888 / UDP 8889.
 - BLE records advertisements, services/characteristics, every write and notification; Wi-Fi records complete TCP control frames, JPEG sequence/length, and the first UDP datagram header. Authentication keys remain redacted.
 - Export `CarWithin-yadea-capture-*.jsonl` from Yadea telemetry or Output settings for Python decoding and completing the BMS/control protocol.
-- BLE telemetry and BLE + Wi-Fi protocol capture are now independent analysis switches, off by default; when off, CarWithin does not auto-connect vehicle BLE, parse or record telemetry, or write capture files, and normal Wi-Fi projection is unaffected.
+- BLE telemetry and BLE + Wi-Fi protocol capture are now independent analysis switches, off by default; when off, CarWithin does not auto-connect vehicle BLE, parse or record telemetry, or write capture files, and normal Wi-Fi projection is unaffected (merged into one switch in 1.0.17).
 
 ## What’s new in 1.0.15
 

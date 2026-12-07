@@ -43,7 +43,7 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 - 新增统一的 BLE + Wi-Fi 协议抓包：`CaptureLogger` 落盘、`CaptureRecord` 统一 JSONL 记录、`BLEHooks` 接入 GATT 回调、`WiFiHooks` 接入 TCP 8888 与 UDP 8889。
 - BLE 记录广播、服务/特征、所有读写和通知；Wi-Fi 记录完整 TCP 控制帧、JPEG 帧序号/长度和首个 UDP 分片头。鉴权密钥仍会脱敏。
 - 可在「雅迪 → 蓝牙整车遥测」或输出设置中导出 `CarWithin-yadea-capture-*.jsonl`，直接用于 Python 解码和补齐 BMS/控制协议。
-- BLE 遥测和 BLE + Wi-Fi 协议抓包改为独立分析开关，默认关闭；关闭时不会自动连接车辆蓝牙、解析/记录遥测或写抓包文件，正常 Wi-Fi 投屏不受影响。
+- BLE 遥测和 BLE + Wi-Fi 协议抓包改为独立分析开关，默认关闭；关闭时不会自动连接车辆蓝牙、解析/记录遥测或写抓包文件，正常 Wi-Fi 投屏不受影响（1.0.17 起合并为一个分析开关）。
 
 ## 1.0.15 更新
 
