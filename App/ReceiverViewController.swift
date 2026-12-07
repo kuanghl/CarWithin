@@ -92,8 +92,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let wifiPathMonitor = NWPathMonitor(requiredInterfaceType: .wifi)
     private var networkStartupTask: Task<Void, Never>?
     private var waitingForNetwork = false
-    private var allowBackgroundNetworkStartup = false
-    private var controlConnectedInSession = false
     private var networkRestartCount = 0
     private var localStartupID: UUID?
     private let aspectRatioControl = ChoiceMenu(items: [CWL("预设比例")] + ReceiverConfiguration.aspectRatios.map(\.title))
@@ -684,63 +682,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
     }
 
-    @MainActor var isProjectionRunningOrWaiting: Bool { running || waitingForNetwork }
-
-    @MainActor var isBackgroundProjectionEstablished: Bool {
-        running && !waitingForNetwork && controlConnectedInSession && (!keepAliveSwitch.isOn || keepAlive.isRunning)
-    }
-
-    @MainActor
-    func retryBackgroundKeepAliveIfNeeded() {
-        guard running, keepAliveSwitch.isOn, !keepAlive.isRunning else { return }
-        if keepAlive.start() {
-            log(CWL("后台保持已在后台启动期间重试"))
-        }
-    }
-
-    /// Shortcuts/Siri start-stop that also works while the app is locked in the background.
-    @MainActor
-    func handleBackgroundProjectionCommand(_ command: String) {
-        loadViewIfNeeded()
-        if command == "stop" {
-            allowBackgroundNetworkStartup = false
-            pendingRestartReason = nil
-            guard running || waitingForNetwork else { return }
-            log(CWL("收到快捷指令：停止 CarWithin 投屏"))
-            stop()
-            return
-        }
-        guard command == "start" else { return }
-        let state = UIApplication.shared.applicationState == .active ? CWL("前台") : CWL("后台/锁屏")
-        log(CWL("收到快捷指令：启动 CarWithin 投屏（应用状态：{1}）", [state]))
-        guard !running, !waitingForNetwork else { return }
-        if identity == nil {
-            loadIdentity()
-            if identity == nil {
-                log(CWL("锁屏后台启动失败：无法读取 MFi 身份。请先解锁打开一次 CarWithin 完成钥匙串权限迁移。"))
-                return
-            }
-        }
-        if keepAliveSwitch.isOn, !keepAlive.isRunning { _ = keepAlive.start() }
-        if !keepAliveSwitch.isOn {
-            log(CWL("锁屏后台启动未开启「后台保持」，系统可能提前挂起；建议开启后重试"))
-        }
-        if (passwordField.text ?? "").isEmpty {
-            passwordLoadedForSSID = nil
-            loadWiFiPassword()
-        }
-        allowBackgroundNetworkStartup = true
-        if presentedViewController != nil { dismiss(animated: false) }
-        instrumentAutoStartSuppressed = nil
-        modeControl.selectedSegmentIndex = 1
-        modeChanged()
-        toggleReceiver()
-        if !running, !waitingForNetwork {
-            allowBackgroundNetworkStartup = false
-            endProjectionActivity()
-        }
-    }
-
     private func updateProjectionActivity(_ phase: String, force: Bool = false) {
         projectionPhase = phase
         refreshProjectionActivity(force: force)
@@ -1236,10 +1177,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720)
         ])
         receiver.onLog = { [weak self] in self?.log($0) }; bluetooth.onLog = { [weak self] in self?.log($0) }
-        receiver.onControlConnected = { [weak self] in
-            self?.sameDevice.didConnectControl()
-            self?.controlConnectedInSession = true
-        }
+        receiver.onControlConnected = { [weak self] in self?.sameDevice.didConnectControl() }
         receiver.onFirstBrowserVideo = { [weak self] in
             guard let self, self.running, self.outputMode == .browser, self.browserBackgroundRecovery != .ready else { return }
             self.browserBackgroundRecovery = .ready
@@ -2547,21 +2485,12 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 identity = try AccessoryIdentityStore.importFromDocuments()
                 log(CWL("MFi 身份验证通过并已保存到本机 Keychain"))
                 saveIdentityImportResult(CWL("success: MFi 身份已验证并保存到 Keychain"))
+            } else if let keychainIdentity = try? AccessoryIdentityStore.load() {
+                identity = keychainIdentity
+                log(CWL("已从 Keychain 载入 MFi 身份，ECDSA 自检通过"))
             } else {
-                switch AccessoryIdentityStore.loadStoredState() {
-                case .loaded(let keychainIdentity):
-                    identity = keychainIdentity
-                    log(CWL("已从 Keychain 载入 MFi 身份，ECDSA 自检通过"))
-                case .missing:
-                    identity = try AccessoryIdentityStore.loadFromBundle()
-                    log(CWL("已从内置资源载入 MFi 身份，ECDSA 自检通过"))
-                case .locked:
-                    identity = nil
-                    startButton.isEnabled = false
-                    statusLabel.text = CWL("设备已锁定，解锁后将自动读取 MFi 身份")
-                    log(CWL("Keychain 在锁定状态下不可读；解锁后会自动重试"))
-                    return
-                }
+                identity = try AccessoryIdentityStore.loadFromBundle()
+                log(CWL("已从内置资源载入 MFi 身份，ECDSA 自检通过"))
             }
             startButton.isEnabled = true
             statusLabel.text = CWL("可以开始连接")
@@ -2680,7 +2609,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             running = true; modeControl.isEnabled = false; setEditing(false)
             antBMS.recordingVehicleName = headUnitOutput.selectedTitle
             antBMS.setReceiving(true)
-            controlConnectedInSession = false
             startButton.setTitle(CWL("停止 CarPlay"), for: .normal)
             startButton.configuration?.image = UIImage(systemName: "stop.fill")
             statusLabel.text = CWL("正在启动本机 CarPlay…")
@@ -2844,14 +2772,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         networkStartupTask?.cancel()
         networkStartupTask = Task { [weak self] in
             var candidate: String?
-            // Background Shortcuts need extra time for Wi-Fi association and DHCP.
-            let attempts = (self?.allowBackgroundNetworkStartup == true) ? 60 : (waitingForVehicle ? 120 : 20)
-            for _ in 0..<attempts {
+            for _ in 0..<(waitingForVehicle ? 120 : 20) {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard !Task.isCancelled, let self else { return }
                 let address = self.localCarPlayAddress
-                if let address, address == candidate,
-                   (UIApplication.shared.applicationState == .active || self.allowBackgroundNetworkStartup) {
+                if let address, address == candidate, UIApplication.shared.applicationState == .active {
                     self.waitingForNetwork = false
                     self.modeControl.isEnabled = true
                     self.setEditing(true)
@@ -2911,8 +2836,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         networkStartupTask?.cancel()
         networkStartupTask = nil
         waitingForNetwork = false
-        allowBackgroundNetworkStartup = false
-        controlConnectedInSession = false
         clearStartupHint()
         airPlayReady = false
         airPlayItemObservation = nil
@@ -3283,9 +3206,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         refreshNetworkAddresses()
         refreshYadeaBLECardButton(throttled: false)
         refreshProjectionActivity()
-        // A background launch while locked cannot read the Keychain identity. Retry once the
-        // user unlocks, otherwise the cached failure leaves the start button disabled.
-        if identity == nil { loadIdentity() }
         runPendingProjectionCommand()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)
@@ -5018,22 +4938,6 @@ extension ReceiverViewController {
         }
     }
 
-    private func yadeaLaunchAutomationPage() -> SettingsPageController {
-        page(CWL("雅迪锁屏后台自动开投")) { [unowned self] in
-            [SettingsSection(footer: CWL("已支持锁屏后台直接启动投屏（无需解锁打开 App 界面）。请确保已在系统「设置 → 通用 → 车载 CarPlay → CarWithin」开启「锁定时允许使用 CarPlay」，并开启本 App「后台保持」。更新后首次请先在解锁状态下打开一次 CarWithin，以升级钥匙串后台读取权限。"), [
-                .guide(CWL("1. 创建无线局域网自动化"), icon: ("wifi", .systemBlue),
-                       CWL("打开 iPhone「快捷指令 → 自动化 → +」，选择「无线局域网」，点击「选取」并勾选雅迪仪表热点（如 YD…ICM），保持「加入时」触发，选择「立即运行」并关闭「运行时通知」。")),
-                .guide(CWL("2. 添加启动投屏操作"), icon: ("play.circle.fill", .systemGreen),
-                       CWL("点「下一步 → 新建空白自动化」，搜索并添加「启动 CarWithin 投屏」动作（iOS 17 及以上，支持锁屏后台无感启动；请勿用打开 URL），点击完成。")),
-                .guide(CWL("3. 可选：离开热点自动停止"), icon: ("stop.circle", .systemOrange),
-                       CWL("如需离车后自动省电停止，可再建一条自动化：同样选雅迪热点并改选「离开时」立即运行，添加「停止 CarWithin 投屏」。")),
-                .externalLink(CWL("打开快捷指令"), icon: ("arrow.up.forward.app", .systemIndigo)) { [weak self] in
-                    self?.openShortcutsForBikeLaunch()
-                }
-            ])]
-        }
-    }
-
     private func openShortcutsForBikeLaunch() {
         guard let navigation = settingsNavigation else { return }
         UIApplication.shared.open(URL(string: "shortcuts://")!) { [weak self, weak navigation] opened in
@@ -5246,9 +5150,6 @@ extension ReceiverViewController {
                 .control(CWL("镜像画面适配"), icon: ("aspectratio", .systemOrange), yadeaMirrorFramingControl)
             ]),
             SettingsSection(CWL("投屏画面与传输"), footer: CWL("目标帧率「自动」跟随仪表 0x20 上报的 maxFPS（夹在 5–20）。画质档位越小，单帧 JPEG 越小、分片越少，Wi-Fi 抖动时更稳。画面默认铺满仪表；缩放与上下位置用来避开状态栏和黄色 P 指示，正值向上移。"), [
-                .page(CWL("锁屏后台自动开投（快捷指令）"), icon: ("bolt.car.fill", .systemBlue)) { [unowned self] in
-                    self.yadeaLaunchAutomationPage()
-                },
                 .control(CWL("目标帧率"), icon: ("gauge.with.dots.needle.67percent", .systemGreen), yadeaFPSControl),
                 .control(CWL("画质与抗卡顿"), icon: ("sparkles.tv", .systemOrange), yadeaQualityControl),
                 .control(CWL("断线自动重连"), icon: ("arrow.triangle.2.circlepath", .systemBlue), yadeaAutoReconnectSwitch),

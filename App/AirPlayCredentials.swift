@@ -39,18 +39,11 @@ enum WiFiCredentials {
               let password = String(data: data, encoding: .utf8) else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
         }
-        migrateAccessibility(for: ssid)
         return password
-    }
-    /// Older builds stored the password as WhenUnlocked, which blocks the lock-screen
-    /// Shortcuts start. Upgrade the item after the first successful unlocked read.
-    private static func migrateAccessibility(for ssid: String) {
-        let update = [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        _ = SecItemUpdate(query(ssid) as CFDictionary, update as CFDictionary)
     }
     static func save(_ password: String, for ssid: String) throws {
         let attributes: [String: Any] = [kSecValueData as String: Data(password.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         var status = SecItemUpdate(query(ssid) as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
             status = SecItemAdd(query(ssid).merging(attributes) { _, value in value } as CFDictionary, nil)

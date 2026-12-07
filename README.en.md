@@ -30,19 +30,18 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ## What’s new in 1.0.18
 
-- Fixed lock-screen start failing to read the saved Wi-Fi password: the password is now readable after first unlock, and older Keychain items migrate on the first unlocked read.
-- After a failed locked launch, unlocking the app retries the MFi identity; the locked state no longer falls back to the bundled identity.
+- Removed the Start/Stop CarWithin Projection Shortcuts actions and the lock-screen auto-start settings page; use the in-app “Auto-start CarPlay / start when joining dashboard Wi-Fi” controls instead. The related Keychain background-read changes were reverted.
 - Yadea teardown now ignores an `0xF1` rejection of `0x11 NAV_END` and keeps waiting for the `0x13` stop acknowledgement.
-- The background Shortcuts start window is extended to about 30 seconds, and a log hint appears when background keep-alive is off.
 - With Yadea auto-reconnect disabled, the status now points to Retry Dashboard; the congestion log reports the actual preset values.
-- High quality now targets the 80 KiB protocol limit; English translations were added for the new settings and Shortcuts copy.
+- High quality now targets the 80 KiB protocol limit; English translations were added for the new settings copy.
+- Ninebot 7-inch reconnect timeouts now use the shared constant, with a comment for conversation rollover.
 
 ## What’s new in 1.0.17
 
 - Merged upstream CarWithin-main: Ninebot 5/7-inch reconnect and KCP conversation recovery, optional Bluetooth frame logging, ZEEHO AE5i/AE5i Pro 1024×484 full-screen canvas fix, and Android battery settings/BMS record updates.
 - Yadea adds target frame rate (Auto/6–20 FPS), quality/anti-stutter presets, picture scale, vertical position, and auto-reconnect settings.
 - Yadea now defaults to aspect-fill; use scale/position to avoid the dashboard status bar and yellow P indicator.
-- Added Start/Stop CarWithin Projection Shortcuts actions that can start from the lock screen; the MFi identity Keychain item is readable after first unlock.
+- Added Start/Stop CarWithin Projection Shortcuts actions that can start from the lock screen; the MFi identity Keychain item is readable after first unlock (removed in 1.0.18).
 - BLE vehicle telemetry and BLE + Wi-Fi capture are merged into one analysis switch, off by default; existing settings migrate automatically.
 - Yadea now sends `0x11 NAV_END` before the `0x13` stop command.
 

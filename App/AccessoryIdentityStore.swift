@@ -14,27 +14,7 @@ enum AccessoryIdentityStore {
         let chain = try readData(account: chainAccount)
         let leaf = try readData(account: leafAccount)
         let key = try readPrivateKey()
-        let identity = try AccessoryIdentity(certificateChain: chain, leafCertificate: leaf, privateKey: key)
-        migrateAccessibilityIfNeeded()
-        return identity
-    }
-
-    enum StoredIdentityState {
-        case loaded(AccessoryIdentity)
-        case missing
-        case locked
-    }
-
-    /// Distinguishes a missing identity from a Keychain item that is temporarily unreadable
-    /// because the device is locked; the latter must not fall back to the bundled identity.
-    static func loadStoredState() -> StoredIdentityState {
-        do {
-            return .loaded(try load())
-        } catch StoreError.keychain(let status) where status == errSecInteractionNotAllowed {
-            return .locked
-        } catch {
-            return .missing
-        }
+        return try AccessoryIdentity(certificateChain: chain, leafCertificate: leaf, privateKey: key)
     }
 
     /// Loads an MFi identity bundled inside the app (certificate.p7b, leaf.cer, private.x963).
@@ -87,24 +67,6 @@ enum AccessoryIdentityStore {
         }
     }
 
-    private static let migrationLock = NSLock()
-    private static var migratedAccessibility = false
-
-    /// Upgrades items created by older builds (WhenUnlocked) so the identity can be read while the
-    /// phone is locked and Shortcuts starts projection in the background.
-    private static func migrateAccessibilityIfNeeded() {
-        migrationLock.lock()
-        let alreadyMigrated = migratedAccessibility
-        if !alreadyMigrated { migratedAccessibility = true }
-        migrationLock.unlock()
-        guard !alreadyMigrated else { return }
-        let update: [CFString: Any] = [kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        _ = SecItemUpdate(privateKeyQuery() as CFDictionary, update as CFDictionary)
-        for account in [chainAccount, leafAccount] {
-            _ = SecItemUpdate(dataQuery(account: account) as CFDictionary, update as CFDictionary)
-        }
-    }
-
     private static func stagingDirectory() throws -> URL {
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw StoreError.documentsUnavailable
@@ -138,7 +100,7 @@ enum AccessoryIdentityStore {
         }
         SecItemDelete(privateKeyQuery() as CFDictionary)
         var query = privateKeyQuery()
-        query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        query[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         query[kSecValueRef] = key
         try requireSuccess(SecItemAdd(query as CFDictionary, nil))
     }
@@ -159,7 +121,7 @@ enum AccessoryIdentityStore {
         let base = dataQuery(account: account)
         SecItemDelete(base as CFDictionary)
         var query = base
-        query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        query[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         query[kSecValueData] = data
         try requireSuccess(SecItemAdd(query as CFDictionary, nil))
     }
