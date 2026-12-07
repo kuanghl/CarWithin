@@ -19,6 +19,24 @@ enum AccessoryIdentityStore {
         return identity
     }
 
+    enum StoredIdentityState {
+        case loaded(AccessoryIdentity)
+        case missing
+        case locked
+    }
+
+    /// Distinguishes a missing identity from a Keychain item that is temporarily unreadable
+    /// because the device is locked; the latter must not fall back to the bundled identity.
+    static func loadStoredState() -> StoredIdentityState {
+        do {
+            return .loaded(try load())
+        } catch StoreError.keychain(let status) where status == errSecInteractionNotAllowed {
+            return .locked
+        } catch {
+            return .missing
+        }
+    }
+
     /// Loads an MFi identity bundled inside the app (certificate.p7b, leaf.cer, private.x963).
     /// Used so a sideloaded build works without a per-device import step.
     static func loadFromBundle() throws -> AccessoryIdentity {

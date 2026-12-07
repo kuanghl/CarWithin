@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.17)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.18)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -14,12 +14,12 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.17). The current version is **1.0.17 (build 30)**.
-- Download `CarWithin-1.0.17-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.18). The current version is **1.0.18 (build 31)**.
+- Download `CarWithin-1.0.18-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine).
 - The unsigned IPA has no embedded entitlements; when you re-sign it, the entitlements come from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID. Local network and Bonjour access use the system local-network permission and do not require the multicast entitlement.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.17 && git push origin v1.0.17`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.18 && git push origin v1.0.18`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -27,6 +27,15 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 - Requires Android 8.0 or later. Running CarLife on the same phone requires a compatible CarLife component.
 - If you already have the public build installed, go to Settings → About → Check for updates.
+
+## What’s new in 1.0.18
+
+- Fixed lock-screen start failing to read the saved Wi-Fi password: the password is now readable after first unlock, and older Keychain items migrate on the first unlocked read.
+- After a failed locked launch, unlocking the app retries the MFi identity; the locked state no longer falls back to the bundled identity.
+- Yadea teardown now ignores an `0xF1` rejection of `0x11 NAV_END` and keeps waiting for the `0x13` stop acknowledgement.
+- The background Shortcuts start window is extended to about 30 seconds, and a log hint appears when background keep-alive is off.
+- With Yadea auto-reconnect disabled, the status now points to Retry Dashboard; the congestion log reports the actual preset values.
+- High quality now targets the 80 KiB protocol limit; English translations were added for the new settings and Shortcuts copy.
 
 ## What’s new in 1.0.17
 

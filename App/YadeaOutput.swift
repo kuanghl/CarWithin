@@ -420,7 +420,7 @@ final class YadeaOutput {
                     guard let error = failure else { break }
                     guard autoReconnect else {
                         onLog(CWL("雅迪连接中断（{1}），已按设置停止自动重连", [error.localizedDescription]))
-                        report(CWL("雅迪投屏已停止：{1}", [error.localizedDescription]))
+                        report(CWL("雅迪投屏已停止，可点「立即重连仪表」重试：{1}", [error.localizedDescription]))
                         break
                     }
 

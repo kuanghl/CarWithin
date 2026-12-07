@@ -722,6 +722,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             }
         }
         if keepAliveSwitch.isOn, !keepAlive.isRunning { _ = keepAlive.start() }
+        if !keepAliveSwitch.isOn {
+            log(CWL("锁屏后台启动未开启「后台保持」，系统可能提前挂起；建议开启后重试"))
+        }
         if (passwordField.text ?? "").isEmpty {
             passwordLoadedForSSID = nil
             loadWiFiPassword()
@@ -2544,12 +2547,21 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 identity = try AccessoryIdentityStore.importFromDocuments()
                 log(CWL("MFi 身份验证通过并已保存到本机 Keychain"))
                 saveIdentityImportResult(CWL("success: MFi 身份已验证并保存到 Keychain"))
-            } else if let keychainIdentity = try? AccessoryIdentityStore.load() {
-                identity = keychainIdentity
-                log(CWL("已从 Keychain 载入 MFi 身份，ECDSA 自检通过"))
             } else {
-                identity = try AccessoryIdentityStore.loadFromBundle()
-                log(CWL("已从内置资源载入 MFi 身份，ECDSA 自检通过"))
+                switch AccessoryIdentityStore.loadStoredState() {
+                case .loaded(let keychainIdentity):
+                    identity = keychainIdentity
+                    log(CWL("已从 Keychain 载入 MFi 身份，ECDSA 自检通过"))
+                case .missing:
+                    identity = try AccessoryIdentityStore.loadFromBundle()
+                    log(CWL("已从内置资源载入 MFi 身份，ECDSA 自检通过"))
+                case .locked:
+                    identity = nil
+                    startButton.isEnabled = false
+                    statusLabel.text = CWL("设备已锁定，解锁后将自动读取 MFi 身份")
+                    log(CWL("Keychain 在锁定状态下不可读；解锁后会自动重试"))
+                    return
+                }
             }
             startButton.isEnabled = true
             statusLabel.text = CWL("可以开始连接")
@@ -2832,7 +2844,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         networkStartupTask?.cancel()
         networkStartupTask = Task { [weak self] in
             var candidate: String?
-            for _ in 0..<(waitingForVehicle ? 120 : 20) {
+            // Background Shortcuts need extra time for Wi-Fi association and DHCP.
+            let attempts = (self?.allowBackgroundNetworkStartup == true) ? 60 : (waitingForVehicle ? 120 : 20)
+            for _ in 0..<attempts {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard !Task.isCancelled, let self else { return }
                 let address = self.localCarPlayAddress

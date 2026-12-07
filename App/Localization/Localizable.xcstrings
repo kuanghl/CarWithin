@@ -28484,6 +28484,91 @@
           }
         }
       }
+    },
+    "锁屏后台启动未开启「后台保持」，系统可能提前挂起；建议开启后重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background keep-alive is off; the system may suspend the app before Wi-Fi is ready. Turn it on and retry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁屏后台启动未开启「后台保持」，系统可能提前挂起；建议开启后重试"
+          }
+        }
+      }
+    },
+    "设备已锁定，解锁后将自动读取 MFi 身份" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device is locked; the MFi identity will load automatically after unlock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备已锁定，解锁后将自动读取 MFi 身份"
+          }
+        }
+      }
+    },
+    "Keychain 在锁定状态下不可读；解锁后会自动重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Keychain is unreadable while locked; CarWithin will retry after unlock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keychain 在锁定状态下不可读；解锁后会自动重试"
+          }
+        }
+      }
+    },
+    "雅迪仪表拒绝请求（NRC {1}），已忽略并继续收尾" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea dashboard rejected the request (NRC {1}); ignored and continuing teardown"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪仪表拒绝请求（NRC {1}），已忽略并继续收尾"
+          }
+        }
+      }
+    },
+    "雅迪投屏已停止，可点「立即重连仪表」重试：{1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea projection stopped; tap Retry Dashboard to reconnect: {1}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪投屏已停止，可点「立即重连仪表」重试：{1}"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

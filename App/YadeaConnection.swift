@@ -175,7 +175,8 @@ final class YadeaConnection: @unchecked Sendable {
                 let end = YadeaProtocol.end()
                 WiFiHooks.tcp(direction: "tx", data: end, peer: peer, note: "end")
                 try tcpSocket.write(end, timeout: min(0.3, timeout))
-                _ = try awaitReply(tcpSocket, command: YadeaProtocol.endResponse, timeout: timeout, minPayloadBytes: 0)
+                _ = try awaitReply(tcpSocket, command: YadeaProtocol.endResponse, timeout: timeout,
+                                   minPayloadBytes: 0, tolerateNegative: true)
             } catch {
                 // Best-effort teardown; peer may have disconnected or rejected NAV_END with 0xF1.
             }
@@ -210,10 +211,11 @@ final class YadeaConnection: @unchecked Sendable {
     }
 
     private func awaitReply(_ socket: TailingSocket, command: UInt8,
-                            timeout: TimeInterval, minPayloadBytes: Int) throws -> Data? {
+                            timeout: TimeInterval, minPayloadBytes: Int,
+                            tolerateNegative: Bool = false) throws -> Data? {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         while true {
-            while let reply = try pollReply() {
+            while let reply = try pollReply(tolerateNegative: tolerateNegative) {
                 if reply.command == command, reply.payload.count >= minPayloadBytes {
                     return reply.payload
                 }
@@ -234,10 +236,14 @@ final class YadeaConnection: @unchecked Sendable {
         while try pollReply() != nil {}
     }
 
-    private func pollReply() throws -> YadeaProtocol.Reply? {
+    private func pollReply(tolerateNegative: Bool = false) throws -> YadeaProtocol.Reply? {
         guard let reply = reader.poll() else { return nil }
         if reply.command == YadeaProtocol.negativeResponse {
             let code = reply.payload.first.map { String(format: "0x%02X", $0) } ?? "unknown"
+            if tolerateNegative {
+                log(CWL("雅迪仪表拒绝请求（NRC {1}），已忽略并继续收尾", [code]))
+                return reply
+            }
             throw TailingError.protocolFailure(CWL("雅迪仪表拒绝请求（NRC {1}）", [code]))
         }
         return reply

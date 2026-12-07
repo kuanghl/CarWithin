@@ -396,6 +396,8 @@ final class NinebotOutput {
                     if sevenInch, let reply = NinebotH264Packetizer.sevenInchHeartbeatReply(response) {
                         guard let sentAt = takeHeartbeat(reply.counter, at: now) else { continue }
                         if kcp?.conversation != reply.conversation {
+                            // A conversation change already forces a fresh keyframe, so
+                            // confirmTransportRecovery() clears this flag immediately below.
                             if kcp != nil { waitingForRecoveryReply = true }
                             kcp = try NinebotKCPVideo(socket: video, conversation: reply.conversation)
                             acknowledgedVideo = false
@@ -469,14 +471,14 @@ final class NinebotOutput {
                     beginTransportRecovery("7 寸重新连接后仍未收到仪表回应", needsNavigation: true)
                     return
                 }
-                if let lastReply, now - lastReply < 4 {
+                if let lastReply, now - lastReply < Self.replyTimeout {
                     if sevenInch, !acknowledgedVideo {
                         report(sentPicture ? CWL("等待仪表确认视频数据…") : CWL("仪表已回应，等待发送画面…"))
                     } else {
                         report(sevenInch ? CWL("仪表已确认收到数据，正在发送画面") :
                                sentPicture ? CWL("仪表已回应，正在发送画面") : CWL("仪表已回应，等待发送画面…"))
                     }
-                } else if now - origin > 4 {
+                } else if now - origin > Self.replyTimeout {
                     report(CWL("未收到仪表回应，请检查 Wi-Fi 和仪表 IP。"))
                 }
                 if sevenInch {

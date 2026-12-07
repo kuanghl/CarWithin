@@ -78,7 +78,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         defer { endIntentBackgroundTask() }
         controller.handleBackgroundProjectionCommand("start")
         if UIApplication.shared.applicationState != .active {
-            for step in 0..<50 {
+            for step in 0..<100 {
                 if !controller.isProjectionRunningOrWaiting { break }
                 if step > 0 && step % 5 == 0 { controller.retryBackgroundKeepAliveIfNeeded() }
                 if controller.isBackgroundProjectionEstablished { break }
