@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文**
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20)
 
 CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可以直接在 iPhone 上用导航、音乐等 CarPlay 应用，也可以把画面送到同一局域网的车机浏览器、平板、电脑或另一台手机。浏览器接收支持触控回传。
 
@@ -14,12 +14,12 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ### iPhone / iPad
 
-- [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19)。当前版本为 **1.0.19（构建 32）**。
-- 下载 `CarWithin-1.0.19-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
+- [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20)。当前版本为 **1.0.20（构建 33）**。
+- 下载 `CarWithin-1.0.20-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
 - 最低安装目标为 iOS/iPadOS 16.0，arm64；iOS 15 不支持安装。安装目标降低不等于所有旧系统均已实测，iOS 16.x 的本机 CarPlay、声音和后台行为仍需对应设备验证。实际可用性取决于设备、系统版本和签名方式。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证。
 - 广播扩展的 Bundle ID 是主 App ID 加 `.TDSCarKitBroadcast`；重新签名时描述文件需要覆盖这个 ID（通配符即可）。
 - 未签名 IPA 不含嵌入的 entitlements，重新签名时权限取自你的描述文件。若需要自动读取当前 Wi-Fi 名称，请在 App ID 开启 Access WiFi Information（`com.apple.developer.networking.wifi-info`）。局域网和 Bonjour 使用系统本地网络权限，不需要 multicast entitlement。
-- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.19 && git push origin v1.0.19`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
+- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.20 && git push origin v1.0.20`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
 
 ### Android
 
@@ -27,6 +27,14 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 - 最低支持 Android 8.0。同机 CarLife 需要兼容的车联组件。
 - 已安装公开版的用户可在「设置 → 关于 → 检查更新」升级。
+
+## 1.0.20 更新
+
+- CarPlay 停止时立即断开雅迪车辆 BLE、关闭遥测解析和 BLE/Wi-Fi 抓包写入；控制连接断开后新增 2 秒看门狗兜底。
+- 遥测页将「导出遥测 CSV」和「导出 BLE + Wi-Fi 抓包 JSONL」拆成两行，分别导出；两类数据也分别清理。
+- 「诊断与实验 › 日志」新增「清空诊断日志」。
+- 遥测 CSV、原始抓包、诊断日志三处清理动作均增加二次确认。
+- 移除首页雅迪卡片的重复「连接设置」入口，统一从设置页「输出设置」进入。
 
 ## 1.0.19 更新
 

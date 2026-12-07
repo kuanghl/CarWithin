@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20)
 
 CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit, tablet, computer, or another phone on the local network. A receiving browser can send touch input back to CarPlay.
 
@@ -14,12 +14,12 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.19). The current version is **1.0.19 (build 32)**.
-- Download `CarWithin-1.0.19-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
+- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20). The current version is **1.0.20 (build 33)**.
+- Download `CarWithin-1.0.20-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode.
 - The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine).
 - The unsigned IPA has no embedded entitlements; when you re-sign it, the entitlements come from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID. Local network and Bonjour access use the system local-network permission and do not require the multicast entitlement.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.19 && git push origin v1.0.19`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.20 && git push origin v1.0.20`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -27,6 +27,14 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 
 - Requires Android 8.0 or later. Running CarLife on the same phone requires a compatible CarLife component.
 - If you already have the public build installed, go to Settings → About → Check for updates.
+
+## What’s new in 1.0.20
+
+- Stopping CarPlay now disconnects Yadea vehicle BLE immediately and disables telemetry parsing and BLE/Wi-Fi capture writes; a 2-second watchdog covers control-connection loss.
+- The telemetry page exports telemetry CSV and BLE + Wi-Fi capture JSONL from two separate rows, and clears them separately.
+- Diagnostics & Labs › Logs now includes Clear diagnostic log.
+- The telemetry CSV, raw capture and diagnostic log cleanup actions require a second confirmation.
+- Removed the duplicate Yadea card connection-settings entry; use Output Settings instead.
 
 ## What’s new in 1.0.19
 
