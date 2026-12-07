@@ -28938,6 +28938,159 @@
           }
         }
       }
+    },
+    "清空诊断日志" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear diagnostic log"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空诊断日志"
+          }
+        }
+      }
+    },
+    "清空诊断日志？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear diagnostic log?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空诊断日志？"
+          }
+        }
+      }
+    },
+    "将删除本机保存的全部诊断日志，此操作不可撤销。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes all locally stored diagnostic logs and cannot be undone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将删除本机保存的全部诊断日志，此操作不可撤销。"
+          }
+        }
+      }
+    },
+    "再次确认清空？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm deletion again?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再次确认清空？"
+          }
+        }
+      }
+    },
+    "此操作不可撤销，确定继续？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cannot be undone. Continue?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此操作不可撤销，确定继续？"
+          }
+        }
+      }
+    },
+    "确认清理" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认清理"
+          }
+        }
+      }
+    },
+    "导出遥测 CSV" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export telemetry CSV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出遥测 CSV"
+          }
+        }
+      }
+    },
+    "CarPlay 控制连接已断开，已停止雅迪遥测" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay control connection lost; Yadea telemetry stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CarPlay 控制连接已断开，已停止雅迪遥测"
+          }
+        }
+      }
+    },
+    "「导出诊断日志」包含重启前的完整历史记录（最多约 1 MB）。「清空诊断日志」会删除本机全部历史，需二次确认。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export diagnostic log includes history from before restarting (about 1 MB max). Clear diagnostic log deletes all local history and requires a second confirmation."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「导出诊断日志」包含重启前的完整历史记录（最多约 1 MB）。「清空诊断日志」会删除本机全部历史，需二次确认。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

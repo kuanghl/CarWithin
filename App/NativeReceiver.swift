@@ -115,6 +115,7 @@ final class NativeReceiver {
     var onLog: ((String) -> Void)?
     var onListening: ((UInt16) -> Void)?
     var onControlConnected: (() -> Void)?
+    var onControlDisconnected: (() -> Void)?
     var onVideo: ((Data, VideoCodec) -> Void)?
     var onProjectionVideoReady: (() -> Void)?
     var onFirstBrowserVideo: (() -> Void)?
@@ -475,7 +476,12 @@ final class NativeReceiver {
                         self.receive(connection, id: id, state: state, configuration: configuration, identity: identity)
                     case .failed, .cancelled:
                         if self.usesKoveVideoLifecycle { self.closeMediaSession(id: id, state: state) }
-                        else { state.media?.stop(); self.sessions.removeValue(forKey: id); self.connections.removeValue(forKey: id) }
+                        else {
+                            state.media?.stop()
+                            self.sessions.removeValue(forKey: id)
+                            self.connections.removeValue(forKey: id)
+                            self.notifyControlDisconnectedIfIdle()
+                        }
                     default: break
                     }
                 }
@@ -736,7 +742,11 @@ final class NativeReceiver {
     }
     private func finishReceive(_ connection: NWConnection, id: UUID, state: SessionState) {
         if usesKoveVideoLifecycle { closeMediaSession(id: id, state: state); connection.cancel() }
-        else { connection.cancel(); connections.removeValue(forKey: id) }
+        else {
+            connection.cancel()
+            connections.removeValue(forKey: id)
+            notifyControlDisconnectedIfIdle()
+        }
     }
     private func closeMediaSession(id: UUID, state: SessionState) {
         // Stop on the actual terminal receive event, even if NWConnection's later
@@ -744,6 +754,13 @@ final class NativeReceiver {
         guard sessions[id] === state else { return }
         state.media?.stop(); state.media = nil
         sessions.removeValue(forKey: id); connections.removeValue(forKey: id)
+        notifyControlDisconnectedIfIdle()
+    }
+    /// Fires only after the last CarPlay control connection goes away, so a reconnect does not
+    /// tear down telemetry that is still in use.
+    private func notifyControlDisconnectedIfIdle() {
+        guard connections.isEmpty else { return }
+        DispatchQueue.main.async { [weak self] in self?.onControlDisconnected?() }
     }
     private func respond(_ request: RTSPRequest, state: SessionState, configuration: ReceiverConfiguration,
                          identity: AccessoryIdentity) throws -> RTSPResponse {

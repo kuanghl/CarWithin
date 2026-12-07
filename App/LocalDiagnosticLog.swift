@@ -67,4 +67,14 @@ enum LocalDiagnosticLog {
             catch { DispatchQueue.main.async { completion(nil) } }
         }
     }
+
+    /// Removes both the current and rotated log files.
+    static func clear(_ completion: @escaping () -> Void = {}) {
+        queue.async {
+            for name in ["current.log", "previous.log"] {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+            }
+            DispatchQueue.main.async(execute: completion)
+        }
+    }
 }

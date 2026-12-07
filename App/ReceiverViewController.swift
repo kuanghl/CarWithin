@@ -352,6 +352,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaBLE = YadeaVehicleBLEClient()
     private var yadeaBLEObserverToken: UUID?
     private var yadeaBLECardUpdateAt: TimeInterval = 0
+    private var controlDisconnectWork: DispatchWorkItem?
     private let yadeaMirrorFramingControl = ChoiceMenu(items: YadeaMirrorFraming.allCases.map(\.title))
     private var yadeaMirrorActive = false
     #if !targetEnvironment(macCatalyst)
@@ -1191,7 +1192,16 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720)
         ])
         receiver.onLog = { [weak self] in self?.log($0) }; bluetooth.onLog = { [weak self] in self?.log($0) }
-        receiver.onControlConnected = { [weak self] in self?.sameDevice.didConnectControl() }
+        receiver.onControlConnected = { [weak self] in
+            guard let self else { return }
+            self.controlDisconnectWork?.cancel()
+            self.controlDisconnectWork = nil
+            self.sameDevice.didConnectControl()
+            if self.running, self.outputMode == .yadea { self.startYadeaBLEKeepAliveIfNeeded() }
+        }
+        receiver.onControlDisconnected = { [weak self] in
+            self?.scheduleControlDisconnectWatchdog()
+        }
         receiver.onFirstBrowserVideo = { [weak self] in
             guard let self, self.running, self.outputMode == .browser, self.browserBackgroundRecovery != .ready else { return }
             self.browserBackgroundRecovery = .ready
@@ -2907,6 +2917,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         displayedVideo = false; didRequestImmediatePiP = false
         receiver.onListening = nil; bluetooth.stop(); sameDevice.stop(); controlBrowser.stop(); receiver.stop()
         receiverBrowser.stop()
+        controlDisconnectWork?.cancel()
+        controlDisconnectWork = nil
         stopYadeaTelemetry()
         modeControl.isEnabled = true
         UIApplication.shared.isIdleTimerDisabled = false; setEditing(true)
@@ -3062,6 +3074,19 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         antBMS.vehicleReading = nil
         CaptureLogger.shared.isEnabled = false
         if wasConnected { log(CWL("CarPlay 已停止，雅迪蓝牙遥测已断开")) }
+    }
+
+    /// NativeReceiver only calls this after the last control connection is gone. A 2-second
+    /// grace window lets a normal reconnect cancel the teardown.
+    private func scheduleControlDisconnectWatchdog() {
+        controlDisconnectWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.running else { return }
+            self.stopYadeaTelemetry()
+            self.updateYadeaStatus(CWL("CarPlay 控制连接已断开，已停止雅迪遥测"))
+        }
+        controlDisconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
     private func syncYadeaMirrorBridgeConfig() {
         let target = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -4018,6 +4043,24 @@ extension ReceiverViewController {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: CWL("好"), style: .default))
         (settingsNavigation ?? self).present(alert, animated: true)
+    }
+
+    /// Destructive settings actions require a second confirmation.
+    private func confirmDestructive(title: String, message: String, confirmTitle: String,
+                                    action: @escaping () -> Void) {
+        let presenter = settingsNavigation ?? self
+        let first = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        first.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+        first.addAction(UIAlertAction(title: confirmTitle, style: .destructive) { [weak self, weak presenter] _ in
+            guard let self, let presenter else { return }
+            let second = UIAlertController(title: CWL("再次确认清空？"),
+                                           message: CWL("此操作不可撤销，确定继续？"),
+                                           preferredStyle: .alert)
+            second.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+            second.addAction(UIAlertAction(title: CWL("确认清理"), style: .destructive) { _ in action() })
+            presenter.present(second, animated: true)
+        })
+        presenter.present(first, animated: true)
     }
 
     private func aboutLinks() -> [SettingsRow] {
@@ -5513,7 +5556,7 @@ extension ReceiverViewController {
         let controller = page(CWL("日志")) { [unowned self] in
             [
                 SettingsSection(footer: CWL("最近 200 条，不含 Wi-Fi 密码和 MFi 私钥。"), [.view(logView)]),
-                SettingsSection(footer: CWL("「导出诊断日志」包含重启前的完整历史记录（最多约 1 MB）。"), [.action(CWL("复制日志"), icon: ("doc.on.doc.fill", .systemBlue)) { [unowned self] in
+                SettingsSection(footer: CWL("「导出诊断日志」包含重启前的完整历史记录（最多约 1 MB）。「清空诊断日志」会删除本机全部历史，需二次确认。"), [.action(CWL("复制日志"), icon: ("doc.on.doc.fill", .systemBlue)) { [unowned self] in
                     self.copyLog(); self.alert(CWL("已复制"), CWL("日志已复制到剪贴板。"))
                 }, .action(CWL("导出诊断日志"), icon: ("square.and.arrow.up", .systemBlue)) { [unowned self] in
                     LocalDiagnosticLog.export { [weak self] url in
@@ -5524,6 +5567,16 @@ extension ReceiverViewController {
                         var presenter: UIViewController = self
                         while let next = presenter.presentedViewController { presenter = next }
                         presenter.present(sheet, animated: true)
+                    }
+                }, .action(CWL("清空诊断日志"), icon: ("trash.fill", .systemRed), destructive: true) { [unowned self] in
+                    self.confirmDestructive(title: CWL("清空诊断日志？"),
+                                            message: CWL("将删除本机保存的全部诊断日志，此操作不可撤销。"),
+                                            confirmTitle: CWL("清空")) { [weak self] in
+                        LocalDiagnosticLog.clear { [weak self] in
+                            guard let self else { return }
+                            self.lines = []
+                            self.logView.text = ""
+                        }
                     }
                 }])
             ]

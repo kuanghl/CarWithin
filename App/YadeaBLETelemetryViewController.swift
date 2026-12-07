@@ -176,9 +176,9 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case .telemetry:
             return CWL("只读解析 0x2A / 0x7A 整车状态报文（车速、精准 SOC、电压/电流/功率、温度、剩余续航、总里程、档位、故障码），不发送改限速或刷机指令。")
         case .recording:
-            return CWL("遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX）。「导出遥测数据」会同时分享 CSV 和 BLE + Wi-Fi 抓包。")
+            return CWL("遥测数据以标准 CSV 保存在本机（含时间戳、车速、SOC、电压、电流、功率、温度、续航、里程及原始 HEX），导出后可直接用 Excel / Python 分析。")
         case .capture:
-            return CWL("统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。抓包与 CSV 统一在上一节「导出遥测数据」导出。")
+            return CWL("统一记录 BLE 广播、GATT 读写、Wi-Fi TCP 控制帧和 JPEG 帧头，包含未解析的报文；鉴权帧中的密钥已脱敏。导出的 JSONL 可直接用于补齐雅迪 BMS/控制协议。")
         case .authAndConfig:
             return CWL("如果车端返回 V1 离线鉴权，无需雅迪云账号即可直接读数；如果返回 V2 云端 Token 鉴权，填入一次车辆 dkInfo 即可本地加密保存并离线复用。")
         case .logs:
@@ -200,7 +200,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case .recording:
             return 4
         case .capture:
-            return 2
+            return 3
         case .authAndConfig:
             return client.derivedAPProfile != nil ? 7 : 6
         case .logs:
@@ -379,7 +379,7 @@ final class YadeaBLETelemetryViewController: UITableViewController {
                                 client.recordedRowCount, client.receivedPacketCount, kb, client.recordedFileCount)
             return makeCell(title: CWL("已采集遥测数据"), detail: detail, icon: ("chart.xyaxis.line", .systemTeal))
         case 2:
-            return makeCell(title: CWL("导出遥测数据（CSV + BLE/Wi-Fi 抓包）"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
+            return makeCell(title: CWL("导出遥测 CSV"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
         default:
             return makeCell(title: CWL("清空本地遥测记录"), icon: ("trash.fill", .systemRed), tint: .systemRed, selectable: true)
         }
@@ -390,6 +390,8 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         case 0:
             return makeCell(title: CWL("已捕获 BLE + Wi-Fi 原始帧"), detail: client.captureSummary,
                             icon: ("waveform.path.ecg", .systemPurple))
+        case 1:
+            return makeCell(title: CWL("导出 BLE + Wi-Fi 抓包 JSONL"), icon: ("square.and.arrow.up", .systemBlue), tint: .systemBlue, selectable: true)
         default:
             return makeCell(title: CWL("清空原始抓包"), icon: ("trash.fill", .systemRed), tint: .systemRed, selectable: true)
         }
@@ -505,12 +507,14 @@ final class YadeaBLETelemetryViewController: UITableViewController {
             }
         case .recording:
             if indexPath.row == 2 {
-                exportAll(from: tableView.cellForRow(at: indexPath))
+                exportCSV(from: tableView.cellForRow(at: indexPath))
             } else if indexPath.row == 3 {
                 confirmClearRecords()
             }
         case .capture:
             if indexPath.row == 1 {
+                exportCapture(from: tableView.cellForRow(at: indexPath))
+            } else if indexPath.row == 2 {
                 confirmClearCapture()
             }
         case .authAndConfig:
@@ -607,48 +611,63 @@ final class YadeaBLETelemetryViewController: UITableViewController {
         present(alert, animated: true)
     }
 
-    private func exportAll(from sourceView: UIView?) {
-        client.exportTelemetryCSV { [weak self] csvURL in
+    private func exportCSV(from sourceView: UIView?) {
+        client.exportTelemetryCSV { [weak self] url in
             guard let self else { return }
-            var items: [URL] = []
-            if let csvURL { items.append(csvURL) }
-            if let captureURL = self.client.exportCapture() { items.append(captureURL) }
-            guard !items.isEmpty else {
-                self.showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆蓝牙并采集遥测或抓包数据后再导出。"))
+            guard let url else {
+                self.showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆蓝牙并采集到遥测报文后再导出。"))
                 return
             }
-            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = sourceView ?? self.view
             sheet.popoverPresentationController?.sourceRect = sourceView?.bounds ?? CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
             self.present(sheet, animated: true)
         }
     }
 
+    private func exportCapture(from sourceView: UIView?) {
+        guard let url = client.exportCapture() else {
+            showAlert(title: CWL("暂无可导出数据"), message: CWL("请先连接雅迪车辆或启动投屏，捕获 BLE 或 Wi-Fi 数据后再导出。"))
+            return
+        }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = sourceView ?? self.view
+        sheet.popoverPresentationController?.sourceRect = sourceView?.bounds ?? CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+        present(sheet, animated: true)
+    }
+
     private func confirmClearCapture() {
-        let alert = UIAlertController(
-            title: CWL("清空原始抓包？"),
-            message: CWL("将删除当前保存的 BLE + Wi-Fi 抓包，不影响已导出的文件。"),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
-        alert.addAction(UIAlertAction(title: CWL("清空"), style: .destructive) { [weak self] _ in
+        confirmDestructive(title: CWL("清空原始抓包？"),
+                           message: CWL("将删除当前保存的 BLE + Wi-Fi 抓包，不影响已导出的文件。"),
+                           confirmTitle: CWL("清空")) { [weak self] in
             self?.client.clearCapture()
             self?.tableView.reloadData()
-        })
-        present(alert, animated: true)
+        }
     }
 
     private func confirmClearRecords() {
-        let alert = UIAlertController(
-            title: CWL("清空本地遥测记录？"),
-            message: CWL("将删除尚未导出的所有本地 CSV 遥测文件，此操作不可撤销。"),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
-        alert.addAction(UIAlertAction(title: CWL("清空"), style: .destructive) { [weak self] _ in
+        confirmDestructive(title: CWL("清空本地遥测记录？"),
+                           message: CWL("将删除尚未导出的所有本地 CSV 遥测文件，此操作不可撤销。"),
+                           confirmTitle: CWL("清空")) { [weak self] in
             self?.client.clearTelemetryRecords {}
+        }
+    }
+
+    /// Destructive actions require a second confirmation so a stray tap cannot erase data.
+    private func confirmDestructive(title: String, message: String, confirmTitle: String,
+                                    action: @escaping () -> Void) {
+        let first = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        first.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+        first.addAction(UIAlertAction(title: confirmTitle, style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            let second = UIAlertController(title: CWL("再次确认清空？"),
+                                           message: CWL("此操作不可撤销，确定继续？"),
+                                           preferredStyle: .alert)
+            second.addAction(UIAlertAction(title: CWL("取消"), style: .cancel))
+            second.addAction(UIAlertAction(title: CWL("确认清理"), style: .destructive) { _ in action() })
+            self.present(second, animated: true)
         })
-        present(alert, animated: true)
+        present(first, animated: true)
     }
 
     private func showAlert(title: String, message: String) {
