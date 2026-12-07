@@ -388,7 +388,8 @@ enum YadeaQualityPreset: String, CaseIterable {
         case .smooth: return 34_000
         case .balanced: return 48_000
         case .clear: return 80_000
-        case .high: return 130_000
+        // The dashboard hard limit is 80 KiB; the higher ladder still starts at 0.75 quality.
+        case .high: return YadeaProtocol.imageHardLimit
         }
     }
 

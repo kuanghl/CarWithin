@@ -28467,6 +28467,23 @@
           }
         }
       }
+    },
+    "雅迪 Wi-Fi 拥塞，临时降到 {1} FPS / {2} KiB：{3}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea Wi-Fi congested; temporarily dropping to {1} FPS / {2} KiB: {3}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪 Wi-Fi 拥塞，临时降到 {1} FPS / {2} KiB：{3}"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

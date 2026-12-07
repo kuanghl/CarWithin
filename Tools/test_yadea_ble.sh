@@ -6,6 +6,9 @@ trap 'rm -rf "$stage"' EXIT
 swiftc -swift-version 5 \
   "$root/Sources/TDSCarKitCore/Binary.swift" \
   "$root/Sources/TDSCarKitCore/Localization.swift" \
+  "$root/App/CaptureRecord.swift" \
+  "$root/App/CaptureLogger.swift" \
+  "$root/App/BLEHooks.swift" \
   "$root/App/YadeaProtocol.swift" \
   "$root/App/YadeaVehicleBLEProtocol.swift" \
   "$root/App/YadeaVehicleBLEClient.swift" \

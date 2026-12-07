@@ -11,6 +11,9 @@ swiftc -swift-version 5 \
   "$root/App/TailingDisplayProfile.swift" \
   "$root/App/Zeeho62MediaSize.swift" \
   "$root/App/NinebotUDPSocket.swift" \
+  "$root/App/CaptureRecord.swift" \
+  "$root/App/CaptureLogger.swift" \
+  "$root/App/WiFiHooks.swift" \
   "$root/App/YadeaProtocol.swift" \
   "$root/App/YadeaConnection.swift" \
   "$root/Tools/YadeaProtocolSmoke.swift" \

@@ -3269,6 +3269,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         refreshNetworkAddresses()
         refreshYadeaBLECardButton(throttled: false)
         refreshProjectionActivity()
+        // A background launch while locked cannot read the Keychain identity. Retry once the
+        // user unlocks, otherwise the cached failure leaves the start button disabled.
+        if identity == nil { loadIdentity() }
         runPendingProjectionCommand()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)

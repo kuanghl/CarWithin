@@ -374,7 +374,10 @@ final class YadeaOutput {
                                     congestionUntil = max(congestionUntil, t + 3)
                                     if t - lastTransientUDPLog >= 5 {
                                         lastTransientUDPLog = t
-                                        onLog(CWL("雅迪 Wi-Fi 拥塞，临时降到 5 FPS / 56 KiB：{1}", [error.localizedDescription]))
+                                        onLog(CWL("雅迪 Wi-Fi 拥塞，临时降到 {1} FPS / {2} KiB：{3}",
+                                                  [String(max(2, effectiveFPS / 2)),
+                                                   String(min(byteTarget, 56 * 1_024) / 1_024),
+                                                   error.localizedDescription]))
                                     }
                                 }
 
