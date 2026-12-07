@@ -27804,6 +27804,669 @@
           }
         }
       }
+    },
+    "启动 CarWithin 投屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start CarWithin Projection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启动 CarWithin 投屏"
+          }
+        }
+      }
+    },
+    "停止 CarWithin 投屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop CarWithin Projection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止 CarWithin 投屏"
+          }
+        }
+      }
+    },
+    "自动（按仪表上限）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto (dashboard max)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动（按仪表上限）"
+          }
+        }
+      }
+    },
+    "6 FPS（极稳）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 FPS (steadiest)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 FPS（极稳）"
+          }
+        }
+      }
+    },
+    "10 FPS（标准）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 FPS (standard)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 FPS（标准）"
+          }
+        }
+      }
+    },
+    "15 FPS（流畅）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 FPS (smooth)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 FPS（流畅）"
+          }
+        }
+      }
+    },
+    "20 FPS（高刷）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "20 FPS (high refresh)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "20 FPS（高刷）"
+          }
+        }
+      }
+    },
+    "流畅（小体积防卡）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smooth (small frames)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流畅（小体积防卡）"
+          }
+        }
+      }
+    },
+    "均衡（推荐）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced (recommended)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "均衡（推荐）"
+          }
+        }
+      }
+    },
+    "清晰" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清晰"
+          }
+        }
+      }
+    },
+    "高画质" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High quality"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高画质"
+          }
+        }
+      }
+    },
+    "收到快捷指令：停止 CarWithin 投屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut received: stop CarWithin projection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到快捷指令：停止 CarWithin 投屏"
+          }
+        }
+      }
+    },
+    "收到快捷指令：启动 CarWithin 投屏（应用状态：{1}）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shortcut received: start CarWithin projection (app state: {1})"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到快捷指令：启动 CarWithin 投屏（应用状态：{1}）"
+          }
+        }
+      }
+    },
+    "前台" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foreground"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前台"
+          }
+        }
+      }
+    },
+    "后台/锁屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background/locked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后台/锁屏"
+          }
+        }
+      }
+    },
+    "锁屏后台启动失败：无法读取 MFi 身份。请先解锁打开一次 CarWithin 完成钥匙串权限迁移。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background start failed: cannot read the MFi identity. Unlock and open CarWithin once to complete the Keychain permission migration."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁屏后台启动失败：无法读取 MFi 身份。请先解锁打开一次 CarWithin 完成钥匙串权限迁移。"
+          }
+        }
+      }
+    },
+    "后台保持已在后台启动期间重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background keep-alive retried during background start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后台保持已在后台启动期间重试"
+          }
+        }
+      }
+    },
+    "雅迪投屏已停止：{1}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea projection stopped: {1}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪投屏已停止：{1}"
+          }
+        }
+      }
+    },
+    "雅迪连接中断（{1}），已按设置停止自动重连" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea connection lost ({1}); auto-reconnect is disabled in settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪连接中断（{1}），已按设置停止自动重连"
+          }
+        }
+      }
+    },
+    "雅迪锁屏后台自动开投" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea lock-screen auto-start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪锁屏后台自动开投"
+          }
+        }
+      }
+    },
+    "锁屏后台自动开投（快捷指令）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock-screen auto-start (Shortcuts)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "锁屏后台自动开投（快捷指令）"
+          }
+        }
+      }
+    },
+    "投屏画面与传输" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projection picture and transport"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投屏画面与传输"
+          }
+        }
+      }
+    },
+    "目标帧率" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target frame rate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标帧率"
+          }
+        }
+      }
+    },
+    "画质与抗卡顿" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quality and anti-stutter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画质与抗卡顿"
+          }
+        }
+      }
+    },
+    "画面缩放" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture scale"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面缩放"
+          }
+        }
+      }
+    },
+    "上下位置" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical position"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下位置"
+          }
+        }
+      }
+    },
+    "BLE 遥测 + Wi-Fi 抓包" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE telemetry + Wi-Fi capture"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE 遥测 + Wi-Fi 抓包"
+          }
+        }
+      }
+    },
+    "1. 创建无线局域网自动化" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Create a Wi-Fi automation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 创建无线局域网自动化"
+          }
+        }
+      }
+    },
+    "2. 添加启动投屏操作" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Add the start-projection action"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 添加启动投屏操作"
+          }
+        }
+      }
+    },
+    "3. 可选：离开热点自动停止" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Optional: stop when leaving the hotspot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. 可选：离开热点自动停止"
+          }
+        }
+      }
+    },
+    "已支持锁屏后台直接启动投屏（无需解锁打开 App 界面）。请确保已在系统「设置 → 通用 → 车载 CarPlay → CarWithin」开启「锁定时允许使用 CarPlay」，并开启本 App「后台保持」。更新后首次请先在解锁状态下打开一次 CarWithin，以升级钥匙串后台读取权限。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock-screen background start is supported (no need to unlock and open the app). Make sure 「Settings → General → CarPlay → CarWithin」 has 「Allow CarPlay While Locked」 enabled and this app's background keep-alive is on. After updating, open CarWithin once while unlocked to upgrade the Keychain background-read permission."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已支持锁屏后台直接启动投屏（无需解锁打开 App 界面）。请确保已在系统「设置 → 通用 → 车载 CarPlay → CarWithin」开启「锁定时允许使用 CarPlay」，并开启本 App「后台保持」。更新后首次请先在解锁状态下打开一次 CarWithin，以升级钥匙串后台读取权限。"
+          }
+        }
+      }
+    },
+    "打开 iPhone「快捷指令 → 自动化 → +」，选择「无线局域网」，点击「选取」并勾选雅迪仪表热点（如 YD…ICM），保持「加入时」触发，选择「立即运行」并关闭「运行时通知」。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open 「Shortcuts → Automation → +」 on iPhone, choose 「Wi-Fi」, tap 「Choose」 and select the Yadea dashboard hotspot (e.g. YD…ICM), keep the trigger on 「When I join」, choose 「Run Immediately」 and turn off 「Notify When Run」."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 iPhone「快捷指令 → 自动化 → +」，选择「无线局域网」，点击「选取」并勾选雅迪仪表热点（如 YD…ICM），保持「加入时」触发，选择「立即运行」并关闭「运行时通知」。"
+          }
+        }
+      }
+    },
+    "点「下一步 → 新建空白自动化」，搜索并添加「启动 CarWithin 投屏」动作（iOS 17 及以上，支持锁屏后台无感启动；请勿用打开 URL），点击完成。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap 「Next → New Blank Automation」, search for and add the 「Start CarWithin Projection」 action (iOS 17+, supports lock-screen background start; do not use Open URL), then tap Done."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点「下一步 → 新建空白自动化」，搜索并添加「启动 CarWithin 投屏」动作（iOS 17 及以上，支持锁屏后台无感启动；请勿用打开 URL），点击完成。"
+          }
+        }
+      }
+    },
+    "如需离车后自动省电停止，可再建一条自动化：同样选雅迪热点并改选「离开时」立即运行，添加「停止 CarWithin 投屏」。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To stop automatically when leaving the vehicle, create another automation: select the Yadea hotspot with 「When I leave」 and add 「Stop CarWithin Projection」."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如需离车后自动省电停止，可再建一条自动化：同样选雅迪热点并改选「离开时」立即运行，添加「停止 CarWithin 投屏」。"
+          }
+        }
+      }
+    },
+    "目标帧率「自动」跟随仪表 0x20 上报的 maxFPS（夹在 5–20）。画质档位越小，单帧 JPEG 越小、分片越少，Wi-Fi 抖动时更稳。画面默认铺满仪表；缩放与上下位置用来避开状态栏和黄色 P 指示，正值向上移。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto target FPS follows the dashboard's 0x20 maxFPS (clamped to 5–20). Lower quality presets produce smaller JPEG frames and fewer fragments, which is steadier on jittery Wi-Fi. The picture fills the dashboard by default; use scale and vertical position to avoid the status bar and yellow P indicator (positive moves up)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标帧率「自动」跟随仪表 0x20 上报的 maxFPS（夹在 5–20）。画质档位越小，单帧 JPEG 越小、分片越少，Wi-Fi 抖动时更稳。画面默认铺满仪表；缩放与上下位置用来避开状态栏和黄色 P 指示，正值向上移。"
+          }
+        }
+      }
+    },
+    "开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When enabled, CarWithin connects to vehicle Bluetooth, parses vehicle telemetry, and records both BLE and Wi-Fi protocol captures at the same time. When off, it does not auto-connect the vehicle BLE or write capture files; Wi-Fi projection and basic connections are unaffected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后才会连接车辆蓝牙、解析整车遥测，并同时记录 BLE 与 Wi-Fi 协议抓包；关闭时不自动连车、不写抓包文件，Wi-Fi 投屏和基础连接不受影响。"
+          }
+        }
+      }
+    },
+    "雅迪 JPEG 转码使用 CPU，锁屏后继续更新画面（单帧上限 {1} KiB）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea JPEG transcoding uses the CPU and keeps updating while locked (frame limit {1} KiB)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪 JPEG 转码使用 CPU，锁屏后继续更新画面（单帧上限 {1} KiB）"
+          }
+        }
+      }
+    },
+    "正在投屏 · {1}×{2} · JPEG · {3} FPS · {4}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casting · {1}×{2} · JPEG · {3} FPS · {4}"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在投屏 · {1}×{2} · JPEG · {3} FPS · {4}"
+          }
+        }
+      }
+    },
+    "雅迪仪表使用 TCP 8888 控制握手与 1 Hz 心跳、UDP 8889 分片传输 JPEG 画面（单帧上限由画质档位决定），分辨率和帧率由仪表自动协商。声音沿用 iPhone 或车辆蓝牙媒体音频，操作在 iPhone 上完成。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yadea uses TCP 8888 for the control handshake and a 1 Hz heartbeat, and UDP 8889 for fragmented JPEG frames (the per-frame limit depends on the quality preset). Resolution and frame rate are negotiated by the dashboard. Audio uses the iPhone or vehicle Bluetooth media output; interaction stays on the iPhone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雅迪仪表使用 TCP 8888 控制握手与 1 Hz 心跳、UDP 8889 分片传输 JPEG 画面（单帧上限由画质档位决定），分辨率和帧率由仪表自动协商。声音沿用 iPhone 或车辆蓝牙媒体音频，操作在 iPhone 上完成。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
