@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文**
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.21)
 
 CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可以直接在 iPhone 上用导航、音乐等 CarPlay 应用，也可以把画面送到同一局域网的车机浏览器、平板、电脑或另一台手机。浏览器接收支持触控回传。
 
@@ -14,12 +14,12 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 ### iPhone / iPad
 
-- [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.20)。当前版本为 **1.0.20（构建 33）**。
-- 下载 `CarWithin-1.0.20-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
+- [从 GitHub Releases 下载](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.21)。当前版本为 **1.0.21（构建 34）**。
+- 下载 `CarWithin-1.0.21-unsigned.ipa`，用支持 IPA 的侧载工具按自己的签名方式签名并安装。按设备提示完成开发者信任或开启开发者模式。
 - 最低安装目标为 iOS/iPadOS 16.0，arm64；iOS 15 不支持安装。安装目标降低不等于所有旧系统均已实测，iOS 16.x 的本机 CarPlay、声音和后台行为仍需对应设备验证。实际可用性取决于设备、系统版本和签名方式。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证。
 - 广播扩展的 Bundle ID 是主 App ID 加 `.TDSCarKitBroadcast`；重新签名时描述文件需要覆盖这个 ID（通配符即可）。
 - 未签名 IPA 不含嵌入的 entitlements，重新签名时权限取自你的描述文件。若需要自动读取当前 Wi-Fi 名称，请在 App ID 开启 Access WiFi Information（`com.apple.developer.networking.wifi-info`）。局域网和 Bonjour 使用系统本地网络权限，不需要 multicast entitlement。
-- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.20 && git push origin v1.0.20`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
+- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.21 && git push origin v1.0.21`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
 
 ### Android
 
@@ -27,6 +27,14 @@ CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可
 
 - 最低支持 Android 8.0。同机 CarLife 需要兼容的车联组件。
 - 已安装公开版的用户可在「设置 → 关于 → 检查更新」升级。
+
+## 1.0.21 更新
+
+- 合并上游 CarWithin-main：新增 CarLink 直连、春风 800MT-X、无极 250RR 实验档，改善 iOS 16 启动时序与仪表自动启动。
+- 修复关闭画中画后本机预览残留系统遮罩；精简 EasyConn 依赖并补充 CarLink 编译配置。
+- 台铃七寸继续使用独立编号 61；春风 800MT-X 和无极 250RR 分别使用 63/64，CarLink 直连使用 201，避免与现有持久化档位冲突。
+- 上游新增的快捷指令启动/停止动作没有重新引入，继续使用应用内「启动本机 CarPlay」按钮；「打开 CarWithin」快捷指令保留。
+- 保留雅迪投屏、信道查询、前置操作提示、遥测导出与清理等本地功能。
 
 ## 1.0.20 更新
 
