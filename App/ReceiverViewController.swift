@@ -353,6 +353,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private var yadeaBLEObserverToken: UUID?
     private var yadeaBLECardUpdateAt: TimeInterval = 0
     private var controlDisconnectWork: DispatchWorkItem?
+    private var yadeaConnectionHintWork: DispatchWorkItem?
+    private var yadeaOutputConnected = false
     private let yadeaMirrorFramingControl = ChoiceMenu(items: YadeaMirrorFraming.allCases.map(\.title))
     private var yadeaMirrorActive = false
     #if !targetEnvironment(macCatalyst)
@@ -1329,7 +1331,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.updateYadeaStatus(message)
         }
         receiver.onYadeaDisplay = { [weak self] display in
-            guard let self, display.negotiated else { return }
+            guard let self else { return }
+            self.yadeaOutputConnected = true
+            self.yadeaConnectionHintWork?.cancel()
+            self.yadeaConnectionHintWork = nil
+            guard display.negotiated else { return }
             let defaults = UserDefaults.standard
             let oldW = defaults.integer(forKey: "yadeaNegotiatedWidth")
             let oldH = defaults.integer(forKey: "yadeaNegotiatedHeight")
@@ -1346,10 +1352,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         receiver.onZxMotoState = { [weak self] message in
             guard let self, self.running, self.outputMode.isZXMoto else { return }
             self.updateZxMotoStatus(message)
-        }
-        receiver.onYadeaState = { [weak self] message in
-            guard let self, self.running, self.outputMode == .yadea else { return }
-            self.updateYadeaStatus(message)
         }
         receiver.onCarLifeState = { [weak self] message in
             guard let self, self.running, self.outputMode == .carLife else { return }
@@ -1534,6 +1536,28 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         loadWiFiPassword()
         refreshWiFiPresetMenu(); refreshNetworkSummary()
     }
+
+    private func showChannelQueryHelp() {
+        let current = (channelField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let alert = UIAlertController(
+            title: CWL("Wi-Fi 信道查询"),
+            message: CWL("当前填写信道：{1}\n\niPhone 可用「快捷指令」查询当前 Wi-Fi 信道；Windows 可运行：\nnetsh wlan show interfaces\n\n查询后把结果填回「兼容信道」。", [current.isEmpty ? "36" : current]),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: CWL("打开 iPhone 快捷指令"), style: .default) { _ in
+            UIApplication.shared.open(URL(string: "https://www.icloud.com/shortcuts/466cbf244b7942b8bd874c4f536b1b52")!)
+        })
+        alert.addAction(UIAlertAction(title: CWL("复制 Windows 命令"), style: .default) { _ in
+            UIPasteboard.general.string = "netsh wlan show interfaces"
+        })
+        alert.addAction(UIAlertAction(title: CWL("关闭"), style: .cancel))
+        (settingsNavigation?.topViewController ?? self).present(alert, animated: true)
+    }
+
+    private func existingWiFiChannel(for ssid: String) -> UInt8 {
+        WiFiPresetStore.presets().first { $0.ssid == ssid }?.channel ?? 36
+    }
+
     private func saveCurrentWiFiPreset() -> Bool {
         let ssid = ssidField.text ?? ""
         let channelText = channelField.text ?? ""
@@ -2919,6 +2943,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         receiverBrowser.stop()
         controlDisconnectWork?.cancel()
         controlDisconnectWork = nil
+        yadeaConnectionHintWork?.cancel()
+        yadeaConnectionHintWork = nil
+        yadeaOutputConnected = false
         stopYadeaTelemetry()
         modeControl.isEnabled = true
         UIApplication.shared.isIdleTimerDisabled = false; setEditing(true)
@@ -3074,6 +3101,21 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         antBMS.vehicleReading = nil
         CaptureLogger.shared.isEnabled = false
         if wasConnected { log(CWL("CarPlay 已停止，雅迪蓝牙遥测已断开")) }
+    }
+
+    /// If the dashboard handshake has not completed, remind the user about the official-app
+    /// pre-operation without tying it to a specific model.
+    private func scheduleYadeaConnectionHint() {
+        yadeaConnectionHintWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.running, self.outputMode == .yadea,
+                  !self.yadeaOutputConnected else { return }
+            let hint = CWL("若一直未出画，请先用官方 App 导航投屏一次，再断开重连仪表 Wi-Fi 后重试")
+            self.log(hint)
+            self.updateYadeaStatus(hint)
+        }
+        yadeaConnectionHintWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
     }
 
     /// NativeReceiver only calls this after the last control connection is gone. A 2-second
@@ -4813,7 +4855,10 @@ extension ReceiverViewController {
                 .field(CWL("Wi-Fi 名称"), ssidField),
                 .field(CWL("密码"), passwordField, placeholder: CWL("开放网络留空")),
                 .control(CWL("开放网络（无密码）"), openNetworkSwitch),
-                .field(CWL("兼容信道"), channelField, placeholder: "36")
+                .field(CWL("兼容信道"), channelField, placeholder: "36"),
+                .action(CWL("信道查询与说明"), icon: ("wifi", .systemBlue)) { [unowned self] in
+                    self.showChannelQueryHelp()
+                }
             ]
             var sections: [SettingsSection] = []
             if !current.isEmpty { sections.append(SettingsSection(current)) }
@@ -5082,6 +5127,8 @@ extension ReceiverViewController {
         if configuration.yadeaAddress != nil {
             yadeaRetryButton.isHidden = false
             updateYadeaStatus(CWL("正在连接雅迪仪表…"))
+            yadeaOutputConnected = false
+            scheduleYadeaConnectionHint()
             startYadeaBLEKeepAliveIfNeeded()
         }
         if configuration.zxmotoAddress != nil { updateZxMotoStatus(CWL("正在连接 ZxMoto 仪表…")) }
@@ -5248,6 +5295,16 @@ extension ReceiverViewController {
         }
         return [
             SettingsSection(CWL("雅迪 5/6/7 寸"), footer: CWL("参考最低仪表固件：5 寸 ≥ 1.44、6 寸 ≥ 1.28、7 寸 ≥ 1.94。iOS 不支持 Wi-Fi Direct，请在系统「设置 → 无线局域网」手动加入仪表 AP 热点（YD…ICM），并在「Wi-Fi 与网络」保存同一热点名称与密码后启动 CarPlay。IP 留空时自动尝试同网段 .1（默认 192.168.7.1）。"), rows),
+            SettingsSection(CWL("连接前置操作（部分车型）"), footer: CWL("不是所有雅迪车型都需要。若启动后长时间没有画面，可按下面步骤重试。"), [
+                .guide(CWL("先用官方 App 导航投屏"), icon: ("app", .systemBlue),
+                       CWL("打开官方 App，使用导航投屏一次，然后关闭导航投屏。")),
+                .guide(CWL("断开并重连 Wi-Fi"), icon: ("wifi", .systemOrange),
+                       CWL("在 iPhone 控制中心或系统设置中断开 Wi-Fi，再重新加入 YD…ICM 仪表热点。")),
+                .guide(CWL("再启动 CarPlay"), icon: ("play.circle.fill", .systemGreen),
+                       CWL("回到 CarWithin 启动本机 CarPlay。之后通常只需连接热点并启动 CarPlay。")),
+                .guide(CWL("每次更新后重复"), icon: ("arrow.clockwise", .systemGray),
+                       CWL("更新 CarWithin 后如果无画面，建议重复以上前置操作一次。"))
+            ]),
             SettingsSection(CWL("流畅与便捷"), footer: CWL("「后台暂停手机预览」可在锁屏或切出 App 后停止手机端本地解码与画中画，降低发热并减少锁屏切换抖动（需保持「锁屏与后台继续运行」开启）。「自动启动」在 App 位于前台且手机已连上雅迪热点时，探测到仪表端口可达后自动启动 CarPlay。雅迪电池卡片默认只在遥测页和 BMS 预览中显示，不遮挡 CarPlay；需要叠加到全屏画面时再手动开启。"), [
                 .page(CWL("CarPlay 安全区避让（避开状态栏 / 黄色 P）"), icon: ("rectangle.inset.filled", .systemGreen), detail: { [unowned self] in
                     let area = DisplayViewArea.load(output: self.outputMode.rawValue)
@@ -5294,8 +5351,9 @@ extension ReceiverViewController {
             guard let self else { return }
             do {
                 try WiFiCredentials.save(profile.password, for: profile.ssid)
-                WiFiPresetStore.upsert(ssid: profile.ssid, channel: 36, isOpen: false)
-                self.applyWiFiPreset(WiFiPreset(ssid: profile.ssid, channel: 36, isOpen: false))
+                let channel = self.existingWiFiChannel(for: profile.ssid)
+                WiFiPresetStore.upsert(ssid: profile.ssid, channel: channel, isOpen: false)
+                self.applyWiFiPreset(WiFiPreset(ssid: profile.ssid, channel: channel, isOpen: false))
                 self.updateYadeaStatus(CWL("已保存 Wi-Fi 预设“{1}”，密码已复制", [profile.ssid]))
                 self.reloadVisibleSettings()
             } catch {
@@ -5403,8 +5461,9 @@ extension ReceiverViewController {
                 UIPasteboard.general.string = password
                 do {
                     try WiFiCredentials.save(password, for: ssid)
-                    WiFiPresetStore.upsert(ssid: ssid, channel: 36, isOpen: false)
-                    self.applyWiFiPreset(WiFiPreset(ssid: ssid, channel: 36, isOpen: false))
+                    let channel = self.existingWiFiChannel(for: ssid)
+                    WiFiPresetStore.upsert(ssid: ssid, channel: channel, isOpen: false)
+                    self.applyWiFiPreset(WiFiPreset(ssid: ssid, channel: channel, isOpen: false))
                     self.updateYadeaStatus(CWL("已保存 Wi-Fi 预设“{1}”，密码已复制", [ssid]))
                     self.reloadVisibleSettings()
                 } catch {

@@ -29091,6 +29091,278 @@
           }
         }
       }
+    },
+    "信道查询与说明" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi channel lookup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "信道查询与说明"
+          }
+        }
+      }
+    },
+    "Wi-Fi 信道查询" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi channel lookup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi 信道查询"
+          }
+        }
+      }
+    },
+    "当前填写信道：{1}\n\niPhone 可用「快捷指令」查询当前 Wi-Fi 信道；Windows 可运行：\nnetsh wlan show interfaces\n\n查询后把结果填回「兼容信道」。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current channel: {1}\n\nOn iPhone, use the Shortcut to look up the current Wi-Fi channel; on Windows, run:\nnetsh wlan show interfaces\n\nEnter the result back in Compatible channel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前填写信道：{1}\n\niPhone 可用「快捷指令」查询当前 Wi-Fi 信道；Windows 可运行：\nnetsh wlan show interfaces\n\n查询后把结果填回「兼容信道」。"
+          }
+        }
+      }
+    },
+    "打开 iPhone 快捷指令" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open iPhone Shortcut"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 iPhone 快捷指令"
+          }
+        }
+      }
+    },
+    "复制 Windows 命令" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Windows command"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制 Windows 命令"
+          }
+        }
+      }
+    },
+    "连接前置操作（部分车型）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection pre-operation (some models)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接前置操作（部分车型）"
+          }
+        }
+      }
+    },
+    "不是所有雅迪车型都需要。若启动后长时间没有画面，可按下面步骤重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not required for every Yadea model. If the picture does not appear, retry with the steps below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不是所有雅迪车型都需要。若启动后长时间没有画面，可按下面步骤重试。"
+          }
+        }
+      }
+    },
+    "先用官方 App 导航投屏" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project once with the official app first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先用官方 App 导航投屏"
+          }
+        }
+      }
+    },
+    "打开官方 App，使用导航投屏一次，然后关闭导航投屏。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the official app, use navigation projection once, then close navigation projection."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开官方 App，使用导航投屏一次，然后关闭导航投屏。"
+          }
+        }
+      }
+    },
+    "断开并重连 Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect and rejoin Wi-Fi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开并重连 Wi-Fi"
+          }
+        }
+      }
+    },
+    "在 iPhone 控制中心或系统设置中断开 Wi-Fi，再重新加入 YD…ICM 仪表热点。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn Wi-Fi off in Control Center or Settings, then rejoin the YD…ICM dashboard hotspot."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone 控制中心或系统设置中断开 Wi-Fi，再重新加入 YD…ICM 仪表热点。"
+          }
+        }
+      }
+    },
+    "再启动 CarPlay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then start CarPlay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再启动 CarPlay"
+          }
+        }
+      }
+    },
+    "回到 CarWithin 启动本机 CarPlay。之后通常只需连接热点并启动 CarPlay。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to CarWithin and start local CarPlay. Afterwards, connecting the hotspot and starting CarPlay is usually enough."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到 CarWithin 启动本机 CarPlay。之后通常只需连接热点并启动 CarPlay。"
+          }
+        }
+      }
+    },
+    "每次更新后重复" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat after every update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次更新后重复"
+          }
+        }
+      }
+    },
+    "更新 CarWithin 后如果无画面，建议重复以上前置操作一次。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If there is no picture after updating CarWithin, repeat the pre-operation once."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 CarWithin 后如果无画面，建议重复以上前置操作一次。"
+          }
+        }
+      }
+    },
+    "若一直未出画，请先用官方 App 导航投屏一次，再断开重连仪表 Wi-Fi 后重试" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the picture never appears, use the official app's navigation projection once, then disconnect and rejoin the dashboard Wi-Fi and retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若一直未出画，请先用官方 App 导航投屏一次，再断开重连仪表 Wi-Fi 后重试"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
