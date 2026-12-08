@@ -29,6 +29,8 @@ objects = []
 def add(key, value): objects.append(f'{uid(key)} = {{ {value} }};'); return uid(key)
 sources = sorted([*root.glob('App/*.swift'), *root.glob('App/*.m'), *root.glob('App/*.c'), *(root / 'Sources/TDSCarKitCore').rglob('*.swift'), *root.glob('Sources/CTDSCarKitCrypto/*.c')])
 refs = []; builds = []
+carlink_config = add('ref:App/CarLinkDirect.xcconfig', 'isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App/CarLinkDirect.xcconfig; sourceTree = "<group>";')
+refs.append(carlink_config)
 for path in sources:
     relative = str(path.relative_to(root))
     filetype = {'.c':'sourcecode.c.c', '.m':'sourcecode.c.objc', '.swift':'sourcecode.swift'}[path.suffix]
@@ -164,15 +166,22 @@ for scope in ['project','target','broadcast']:
                                      ('DEVELOPMENT_TEAM', 'TDS_DEVELOPMENT_TEAM')]:
                 value = os.environ.get(environment, local_settings.get(name, {}).get(key, settings.get(key)))
                 if value is not None: settings[key] = value
-            settings.update({'SWIFT_OPTIMIZATION_LEVEL':'-O','DEBUG_INFORMATION_FORMAT':'dwarf','SWIFT_ACTIVE_COMPILATION_CONDITIONS':'DEBUG' if name=='Debug' else ''})
-        else:
+        base_configuration = ''
+        if scope == 'target':
+            settings.update({
+                'SWIFT_OPTIMIZATION_LEVEL': '-O', 'DEBUG_INFORMATION_FORMAT': 'dwarf',
+                'SWIFT_ACTIVE_COMPILATION_CONDITIONS': ('DEBUG ' if name == 'Debug' else '') + '$(CARLINK_DIRECT_SWIFT_FLAGS)',
+                'OTHER_LDFLAGS': '$(inherited) $(CARLINK_DIRECT_LINK_FLAGS)',
+            })
+            base_configuration = f' baseConfigurationReference = {carlink_config};'
+        elif scope == 'broadcast':
             settings = dict(broadcast_common)
             app_bundle_id = os.environ.get('TDS_BUNDLE_IDENTIFIER', local_settings.get(name, {}).get('PRODUCT_BUNDLE_IDENTIFIER', common['PRODUCT_BUNDLE_IDENTIFIER']))
             settings['PRODUCT_BUNDLE_IDENTIFIER'] = f'{app_bundle_id}.TDSCarKitBroadcast'
             team = os.environ.get('TDS_DEVELOPMENT_TEAM', local_settings.get(name, {}).get('DEVELOPMENT_TEAM'))
             if team is not None: settings['DEVELOPMENT_TEAM'] = team
             settings.update({'SWIFT_OPTIMIZATION_LEVEL':'-O','DEBUG_INFORMATION_FORMAT':'dwarf','SWIFT_ACTIVE_COMPILATION_CONDITIONS':'DEBUG' if name=='Debug' else ''})
-        configs.append(add(scope+name, 'isa = XCBuildConfiguration; name = '+name+'; buildSettings = {'+' '.join(f'{k} = {q(v)};' for k,v in settings.items())+'};'))
+        configs.append(add(scope+name, 'isa = XCBuildConfiguration; name = '+name+';'+base_configuration+' buildSettings = {'+' '.join(f'{k} = {q(v)};' for k,v in settings.items())+'};'))
     add(scope+'configs', f'isa = XCConfigurationList; buildConfigurations = ({",".join(configs)},); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;')
 widget_configs = []
 for name in ['Debug', 'Release']:

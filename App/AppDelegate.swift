@@ -12,6 +12,7 @@ struct OpenCarWithinIntent: AppIntent {
         .result()
     }
 }
+
 #endif
 
 @main
