@@ -36,3 +36,43 @@
 
 - 已通过本地协议单元测试与回环（`127.0.0.1`）TCP/UDP 会话测试（`Tools/test_yadea.sh`）以及 Xcode arm64 Release 编译验证。
 - 实车联调、不同年份/固件的雅迪仪表出画、长时间锁屏续传及 7 寸仪表 AP 兼容性仍需对应实车验证。
+
+## 连接操作
+
+包括两种操作指导(普通浏览器投屏和雅迪 G5 Pro II Carplay 投屏)：
+
+1. 信道查询
+
+```sh
+# windows 下 Wi-Fi 信道查询
+netsh wlan show interfaces
+
+# iphone 下 Wi-Fi 信道查询
+https://www.icloud.com/shortcuts/466cbf244b7942b8bd874c4f536b1b52
+```
+
+2. 配置 Wi-Fi 与 网络中的信息和投屏
+
+```sh
+# 1. 配置信息
+# Wi-Fi 名称 ----> SSID
+# 密码       ----> Password
+# 兼容信道   ----> 使用上述查询所得的信道
+
+# 2. 投屏
+
+# 2.1 普通浏览器投屏
+# 打开 CarWithin
+# iPhone 点击系统中的 Wi-Fi 图标，断开重连 --> 启动本机 Carplay 即可完成投屏
+# (仅此一次，之后不需要再做同样的操作，除非更新CarWithin)
+# (后续仅需连接 WiFi --> 打开 CarWithin --> 启动本机 Carplay 即可完成投屏)
+
+# 2.2 雅迪 G5 Pro II Carplay 投屏
+# 打开 CarWithin
+# 先用 "雅迪智行app" 使用导航投屏一次，然后关闭导航投屏
+# iPhone 点击系统中的 Wi-Fi 图标，断开重连 --> 启动本机 Carplay 即可完成投屏
+# (仅此一次，之后不需要再做同样的操作，除非更新CarWithin)
+# (后续仅需连接 WiFi --> 打开 CarWithin --> 启动本机 Carplay 即可完成投屏)
+
+# 3. 每次更新 CarWithin，要将前置操作重复一次
+```

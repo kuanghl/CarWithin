@@ -287,6 +287,8 @@ Video and recovery after locking the iPhone have been confirmed on one instrumen
 
 For Yadea dashboards that use the TCP 8888 control handshake and UDP 8889 JPEG stream (reference minimum firmware: 5-inch ≥ 1.44, 6-inch ≥ 1.28, 7-inch ≥ 1.94):
 
+> First-time setup, the Yadea G5 Pro II pre-operation, Wi-Fi channel query and both projection paths are documented under [Yadea adaptation · Connection steps](docs/yadea-adaptation.md#连接操作) (Chinese).
+
 1. iOS does not expose Wi-Fi Direct. Join the `YD…ICM` dashboard hotspot in Settings first, then save the same network in Wi-Fi and network. If you do not know the password, use Output settings → Derive Yadea hotspot and password with the vehicle Bluetooth MAC.
 2. Select Yadea 5/6/7-inch under Current output. The default address is `192.168.7.1`; leaving it blank tries `.1` on the local subnet. Control port is `8888` and video port is `8889`.
 3. Start CarPlay in CarWithin after opening projection on the dashboard. Resolution and frame rate are negotiated during the handshake (falling back to 800×480 at 10 FPS), with reconnect, auto-start, lock-screen recovery and BMS card overlay.
