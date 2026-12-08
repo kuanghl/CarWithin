@@ -33,7 +33,7 @@ CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarP
 - Merged upstream CarWithin-main: CarLink direct output, CFMOTO 800MT-X and VOGE 250RR experimental profiles, plus iOS 16 startup timing and instrument auto-start improvements.
 - Fixed the system overlay left on the local preview after closing Picture in Picture; slimmed the EasyConn dependency and added the CarLink build configuration.
 - TAILG 7-inch keeps persisted ID 61; CFMOTO 800MT-X and VOGE 250RR use 63/64 and CarLink direct uses 201 to avoid collisions with existing saved profiles.
-- The upstream Start/Stop CarPlay Shortcuts actions were not reintroduced; use the in-app Start Local CarPlay button. The Open CarWithin shortcut remains.
+- Merged the upstream Start Local CarPlay and Stop CarPlay Shortcuts actions. They can run from a Wi-Fi trigger, open the app, and use the currently selected output profile.
 - Yadea projection, channel lookup, pre-operation hints, telemetry export and cleanup remain unchanged.
 
 ## What’s new in 1.0.20

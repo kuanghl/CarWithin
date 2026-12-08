@@ -29848,23 +29848,6 @@
           }
         }
       }
-    },
-    "可将触发条件改为「无线局域网」，选定车辆 Wi-Fi，再添加「打开 CarWithin」动作；启动后使用应用内的「启动本机 CarPlay」。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose Wi-Fi as the trigger, select your vehicle’s network, add the Open CarWithin action, then use Start Local CarPlay inside the app."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可将触发条件改为「无线局域网」，选定车辆 Wi-Fi，再添加「打开 CarWithin」动作；启动后使用应用内的「启动本机 CarPlay」。"
-          }
-        }
-      }
     }
   },
   "version" : "1.0"
