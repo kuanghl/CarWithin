@@ -131,9 +131,12 @@ final class NativeReceiver {
 
     /// BMS updates are serialized with output startup; CoreGraphics images are
     /// immutable and reused by the instrument encoder until the next update.
+    private let declaredJPEG = DeclaredJPEGOutput()
+
     func setBMSOverlay(_ image: CGImage?, configuration: ANTBMSCardConfiguration) {
         queue.async { [weak self] in
             guard let self else { return }
+            self.declaredJPEG.setBMSOverlay(image, configuration: configuration)
             self.ninebot.setBMSOverlay(image, configuration: configuration)
             self.zeeho.setBMSOverlay(image, configuration: configuration)
             self.zeeho62.setBMSOverlay(image, configuration: configuration)
@@ -300,9 +303,20 @@ final class NativeReceiver {
                     let onReconnected: ((String) -> Void)? = profile == .cfmoto800MTX
                         ? { [weak self] address in self?.watchVideoAfterReconnect(.cfmoto, address: address, run: generation) }
                         : nil
+                    let onNegotiatedCanvas: ((PxcConnection.MediaSize) -> Void)?
+                    if profile.motoplayInitialCanvas != nil {
+                        onNegotiatedCanvas = { [weak self] size in
+                            self?.queue.async { [weak self] in
+                                guard let self, self.generation == generation else { return }
+                                profile.rememberMotoplayCanvas(width: size.width, height: size.height, ssid: configuration.ssid)
+                            }
+                        }
+                    } else {
+                        onNegotiatedCanvas = nil
+                    }
                     self.motorcyclePXC.start(localAddress: configuration.address, targetAddress: address, phone: phone,
                         profile: profile.pxcProfile, onState: state, onLog: log, requestKeyframe: keyframe,
-                        onGiveUp: onGiveUp, onReconnected: onReconnected)
+                        onGiveUp: onGiveUp, onReconnected: onReconnected, onNegotiatedCanvas: onNegotiatedCanvas)
                 } else if profile.transport == .kove450RRH264 {
                     // Connect this push sender only when an authenticated video source exists.
                     let token = self.koveVideoSource.currentRevision
@@ -340,6 +354,14 @@ final class NativeReceiver {
                         DispatchQueue.main.async { requestNinebotNavigation?() }
                     },
                     onTransportRecovered: { [weak self] address in self?.watchVideoAfterReconnect(.ninebot, address: address, run: run) })
+            }
+            if let preset = configuration.declaredProtocolOutput, preset.engine == .declaredJPEGV1 {
+                self.declaredJPEG.start(local: configuration.address, preset: preset,
+                    state: { [weak self] message in
+                        self?.log(message)
+                        self?.onTailingState?(message)
+                    },
+                    keyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("自定义仪表协议")) })
             }
             if let target = configuration.tailingSevenAddress {
                 self.tailingSeven.start(local: configuration.address, instrument: target, state: { [weak self] message in
@@ -710,6 +732,7 @@ final class NativeReceiver {
         tailing.stop()
         yadea.stop()
         tailingSeven.stop()
+        declaredJPEG.stop()
         zxmoto.stop()
         carLinkDirect.stop()
         carLink.stop()
@@ -919,6 +942,9 @@ final class NativeReceiver {
                     }
                     if configuration.tailingAddress != nil { self.tailing.append(data, codec: codec) }
                     if configuration.yadeaAddress != nil { self.yadea.append(data, codec: codec, keyframe: keyframe) }
+                    if configuration.declaredProtocolOutput?.engine == .declaredJPEGV1 {
+                        self.declaredJPEG.append(data, codec: codec, keyframe: keyframe)
+                    }
                     if configuration.tailingSevenAddress != nil { self.tailingSeven.append(data, codec: codec) }
                     if configuration.zxmotoAddress != nil { self.zxmoto.append(data, codec: codec, keyframe: keyframe) }
                     if configuration.carLifeEnabled { self.carLife.append(data, codec: codec) }

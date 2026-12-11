@@ -145,8 +145,32 @@ class ProjectionService : Service() {
     internal val rememberedBattery get() = batteryDeviceState.asStateFlow()
 
     private val stopBatteryDiscoveryTask = Runnable { stopBatteryDiscovery() }
+    private var antRetryDelay = 2000L
+    private val retryAntBattery = Runnable { reconnectRememberedAnt() }
+
+    private fun reconnectRememberedAnt() {
+        val device = batteryDeviceState.value ?: return
+        if (batteryEnabledState.value && device.protocol == ReadOnlyBms.ANT.name) {
+            bms.reconnectAnt(device.id, device.name)
+        }
+    }
+
+    internal fun resumeAntBattery() {
+        main.removeCallbacks(retryAntBattery)
+        antRetryDelay = 2000L
+        reconnectRememberedAnt()
+    }
+
+    private fun scheduleAntRetry() {
+        if (!batteryEnabledState.value || batteryDeviceState.value?.protocol != ReadOnlyBms.ANT.name) return
+        main.removeCallbacks(retryAntBattery)
+        main.postDelayed(retryAntBattery, antRetryDelay)
+        antRetryDelay = (antRetryDelay * 2).coerceAtMost(30000L)
+    }
+
     internal fun findBatteryDevices() {
         if (!batteryEnabledState.value) return
+        main.removeCallbacks(retryAntBattery)
         bms.stopScan()
         bms.start()
         xiaoha.start()
@@ -165,6 +189,7 @@ class ProjectionService : Service() {
         batteryEnabledState.value = enabled
         batteryCard.setReadingEnabled(enabled, batteryDeviceState.value?.name)
         if (!enabled) {
+            main.removeCallbacks(retryAntBattery)
             main.removeCallbacks(stopBatteryDiscoveryTask)
             bms.stopScan()
             bms.disconnect()
@@ -189,6 +214,8 @@ class ProjectionService : Service() {
     }
 
     private fun rememberBattery(device: RememberedBattery) {
+        main.removeCallbacks(retryAntBattery)
+        antRetryDelay = 2000L
         batteryDeviceState.value = device
         batteryPrefs.edit().putString("id", device.id).putString("name", device.name)
             .putString("protocol", device.protocol).apply()
@@ -197,7 +224,8 @@ class ProjectionService : Service() {
     internal fun resumeRememberedBattery(): Boolean {
         val device = batteryDeviceState.value ?: return false
         if (!batteryEnabledState.value) return false
-        if (device.protocol == null) xiaoha.start()
+        if (device.protocol == ReadOnlyBms.ANT.name) resumeAntBattery()
+        else if (device.protocol == null) xiaoha.start()
         else bms.start { candidate ->
             if (candidate.device.address == device.id && candidate.protocol.name == device.protocol) rememberBattery(candidate)
         }
@@ -216,7 +244,10 @@ class ProjectionService : Service() {
         }
     }
     internal val bms: BmsBattery by lazy {
-        BmsBattery(this) {
+        BmsBattery(this, ::scheduleAntRetry) {
+            if (it != null && batteryDeviceState.value?.protocol == ReadOnlyBms.ANT.name) {
+                antRetryDelay = 2000L
+            }
             val source = bms.state.value
             if (batteryEnabledState.value && batteryDeviceState.value?.id == source.address) {
                 batteryCard.read(source.connected.orEmpty(), it)
@@ -241,6 +272,7 @@ class ProjectionService : Service() {
     private var browserSizingViewer: String? = null
     private var foreground = false
     private var autoOutput = false
+    private var ninebotRecoveryAttempts = 0
     private var needsVehicleNavigation = false
     private var vehicleNavigationReady = false
     private var canReconnectVehicleWifi = false
@@ -578,6 +610,7 @@ class ProjectionService : Service() {
         if (state.value.testPattern) stopOutput()
         keepRunning()
         autoOutput = withInstrument && state.value.model.isInstrument
+        ninebotRecoveryAttempts = 0
         needsVehicleNavigation = autoOutput && state.value.model.supportsVehicleBle && vehicleBle.state.value.saved != null
         vehicleNavigationReady = false
         canReconnectVehicleWifi = canReconnect
@@ -768,6 +801,25 @@ class ProjectionService : Service() {
                             autoOutput = false
                             endVehicleNavigation()
                         }
+                    }
+                }
+            },
+            onTransportLost = { reason ->
+                main.post {
+                    if (output !== session) return@post
+                    val activeSource = source
+                    val recover = !testPattern && autoOutput && activeSource != null &&
+                        (model == InstrumentModel.NINEBOT_FIVE || model == InstrumentModel.NINEBOT_SEVEN) &&
+                        route == target && ninebotRecoveryAttempts < 5
+                    stopOutput(reason)
+                    if (recover) {
+                        val delayMs = (1000L shl ninebotRecoveryAttempts++).coerceAtMost(8000L)
+                        main.postDelayed({
+                            if (source === activeSource && autoOutput && route == target &&
+                                state.value.model == model && output == null) {
+                                startOutput(false)
+                            }
+                        }, delayMs)
                     }
                 }
             },
@@ -970,6 +1022,7 @@ class ProjectionService : Service() {
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(retryAntBattery)
         main.removeCallbacks(stopBatteryDiscoveryTask)
         thinkerRideScanner.stop()
         easyConnBleScanner.stop()
@@ -993,12 +1046,31 @@ class ProjectionService : Service() {
         super.onDestroy()
     }
 
+    private fun carWithPhysicalOutput(): android.media.AudioDeviceInfo? {
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        val outputs = audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        val externalTypes = setOf(
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+        )
+        return outputs.firstOrNull { it.type in externalTypes }
+            ?: outputs.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+    }
+
     private inner class CarLifeSession(fps: Int, requestedWidth: Int, requestedHeight: Int, wifiSound: Boolean,
                                        private val host: LocalCarLifeHost?,
                                        private val retryStarterRestart: Boolean) : CarLifeLink.Callback, H264Decoder.Listener {
         val browserAudio = if (wifiSound) BrowserAudioFeed() else null
-        private val mediaAudio = CarLifeAudio(browserAudio, navigation = false)
-        private val navigationAudio = CarLifeAudio(null, navigation = true)
+        // Xiaomi CarWith and vivo Jovi InCar (com.vivo.car.networking) both register a loopback AudioMix
+        // on USAGE_MEDIA for the CarLife session, so our replay must opt out and pick a real output.
+        private val physicalOutput: (() -> android.media.AudioDeviceInfo?)? =
+            if (host == LocalCarLifeHost.XIAOMI || host == LocalCarLifeHost.VIVO_JOVI) ::carWithPhysicalOutput else null
+        private val mediaAudio = CarLifeAudio(browserAudio, navigation = false, excludeFromCapture = physicalOutput != null, physicalOutput = physicalOutput)
+        private val navigationAudio = CarLifeAudio(null, navigation = true, excludeFromCapture = physicalOutput != null, physicalOutput = physicalOutput)
 
         override fun onAudioFormat(navigation: Boolean, rate: Int, channels: Int, format: Int) {
             (if (navigation) navigationAudio else mediaAudio).configure(rate, channels, format)
@@ -1012,7 +1084,11 @@ class ProjectionService : Service() {
             val audio = if (navigation) navigationAudio else mediaAudio
             if (pause) audio.pause() else audio.reset()
         }
-        val link = CarLifeLink(this, requestedWidth, requestedHeight, fps)
+        val link = CarLifeLink(this, requestedWidth, requestedHeight, fps).apply {
+            // Xiaomi CarWith announces 4.1 and keeps the media channels closed until the version
+            // handshake; OPPO Car+ keeps the verified 4.0 / open-everything-first behaviour.
+            host?.let { configureHost(it.protocolMinor, it.defersChannels, it.officialDeviceInfo) }
+        }
         private val surfaceDecoder = SurfaceAvcDecoder(main)
         private var instrumentDecoder: H264Decoder? = null
         private var instrumentWaitingForKey = false
