@@ -6111,14 +6111,13 @@ extension ReceiverViewController {
 
     private func closeRideDashboard() {
         guard let dashboard = rideDashboard else { return }
-        receiver.displayYadeaDashboard(nil)
-        if standaloneDashboardRunning {
-            standaloneDashboardRunning = false
-            activeYadeaProfile = nil
-            receiver.stop()
-        }
-        dashboard.dismiss(animated: UIApplication.shared.applicationState == .active)
         rideDashboard = nil
+        receiver.displayYadeaDashboard(nil)
+        let wasStandalone = standaloneDashboardRunning
+        standaloneDashboardRunning = false
+        if wasStandalone { activeYadeaProfile = nil }
+        dashboard.dismiss(animated: UIApplication.shared.applicationState == .active)
+        if wasStandalone { receiver.stop() }
     }
 
     private func yadeaDisplayAreaPage() -> SettingsPageController {
@@ -6131,7 +6130,7 @@ extension ReceiverViewController {
             }
             let controls = (0..<4).map { self.yadeaSliderRow(editor.labels[$0], slider: editor.sliders[$0], value: editor.values[$0]) }
             return [
-                SettingsSection(CWL("有效显示区域"), footer: CWL("单位为像素。打开动态校准测试图时，拖动可在仪表上预览。"), [.view(editor.preview)] + controls),
+                SettingsSection(CWL("有效显示区域"), footer: CWL("单位为像素。打开动态校准测试图时，拖动可在仪表上预览。"), [SettingsRow.view(editor.preview)] + controls),
                 SettingsSection(footer: CWL("各尺寸单独保存。直接返回会取消尚未应用的更改。"), [
                     .action(CWL("恢复默认"), icon: ("arrow.counterclockwise", .systemGray)) { [unowned self] in
                         editor.restoreDefault()
@@ -6174,6 +6173,160 @@ extension ReceiverViewController {
         }
     }
 
+    private func yadeaDashboardSettingsPage() -> SettingsPageController {
+        switch DashboardStyle.fromSegmentIndex(yadeaDashboardStyleControl.selectedSegmentIndex) {
+        case .track: return rideTrackSettingsPage()
+        case .navFirst: return navFirstSettingsPage()
+        default: return yadeaSideWidgetsPage()
+        }
+    }
+
+    private func yadeaSideWidgetsPage() -> SettingsPageController {
+        page(CWL("仪表小组件布局")) { [unowned self] in
+            let config = DashboardSideWidgetsConfig.saved
+            func apply(_ mutate: (inout DashboardSideWidgetsConfig) -> Void) {
+                var next = DashboardSideWidgetsConfig.saved
+                mutate(&next)
+                next.save()
+                self.rideDashboard?.setSideWidgetsConfig(next, persist: false)
+                self.reloadVisibleSettings()
+            }
+            func makeMenu(items: [String], selected: Int, onChange: @escaping (Int) -> Void) -> ChoiceMenu {
+                let menu = ChoiceMenu(items: items)
+                menu.selectedSegmentIndex = selected
+                menu.addAction(UIAction { [weak menu] _ in
+                    guard let idx = menu?.selectedSegmentIndex else { return }
+                    onChange(idx)
+                }, for: .valueChanged)
+                return menu
+            }
+            let presets: [SettingsRow] = DashboardWidgetPreset.allCases.map { preset in
+                var row = SettingsRow.action(preset.title, icon: ("sparkles", .systemBlue)) {
+                    apply { $0 = preset.config }
+                }
+                row.subtitle = { preset.subtitle }
+                row.checked = { DashboardSideWidgetsConfig.saved == preset.config }
+                return row
+            }
+            let modeTitles = DashboardSideLayoutMode.allCases.map(\.title)
+            let largeTitles = DashboardLargeWidget.allCases.map(\.title)
+            let smallCases = DashboardSmallWidget.allCases
+            let smallTitles = smallCases.map(\.title)
+            var leftRows: [SettingsRow] = [
+                .control("左侧布局", icon: ("rectangle.split.1x2", .systemBlue),
+                         makeMenu(items: modeTitles, selected: config.leftMode.rawValue) { idx in
+                             apply { $0.leftMode = DashboardSideLayoutMode(rawValue: idx) ?? .single; $0.autoSwitchRightBottomToBMS = false }
+                         })
+            ]
+            if config.leftMode == .single {
+                leftRows.append(.control("左侧组件", icon: ("square.fill", .systemIndigo),
+                                         makeMenu(items: largeTitles, selected: config.leftLarge.rawValue) { idx in
+                                             apply { $0.leftLarge = DashboardLargeWidget(rawValue: idx) ?? .navCard; $0.autoSwitchRightBottomToBMS = false }
+                                         }))
+            } else {
+                leftRows.append(.control("左上组件", icon: ("rectangle.tophalf.filled", .systemIndigo),
+                                         makeMenu(items: smallTitles, selected: smallCases.firstIndex(of: config.leftTop) ?? 0) { idx in
+                                             apply { $0.leftTop = smallCases.indices.contains(idx) ? smallCases[idx] : .miniTBT; $0.autoSwitchRightBottomToBMS = false }
+                                         }))
+                leftRows.append(.control("左下组件", icon: ("rectangle.bottomhalf.filled", .systemIndigo),
+                                         makeMenu(items: smallTitles, selected: smallCases.firstIndex(of: config.leftBottom) ?? 0) { idx in
+                                             apply { $0.leftBottom = smallCases.indices.contains(idx) ? smallCases[idx] : .accelTimer; $0.autoSwitchRightBottomToBMS = false }
+                                         }))
+            }
+            var rightRows: [SettingsRow] = [
+                .control("右侧布局", icon: ("rectangle.split.1x2", .systemOrange),
+                         makeMenu(items: modeTitles, selected: config.rightMode.rawValue) { idx in
+                             apply { $0.rightMode = DashboardSideLayoutMode(rawValue: idx) ?? .single; $0.autoSwitchRightBottomToBMS = false }
+                         })
+            ]
+            if config.rightMode == .single {
+                rightRows.append(.control("右侧组件", icon: ("square.fill", .systemTeal),
+                                          makeMenu(items: largeTitles, selected: config.rightLarge.rawValue) { idx in
+                                              apply { $0.rightLarge = DashboardLargeWidget(rawValue: idx) ?? .powerLoadGauge; $0.autoSwitchRightBottomToBMS = false }
+                                          }))
+            } else {
+                rightRows.append(.control("右上组件", icon: ("rectangle.tophalf.filled", .systemTeal),
+                                          makeMenu(items: smallTitles, selected: smallCases.firstIndex(of: config.rightTop) ?? 0) { idx in
+                                              apply { $0.rightTop = smallCases.indices.contains(idx) ? smallCases[idx] : .compactMusic; $0.autoSwitchRightBottomToBMS = false }
+                                          }))
+                rightRows.append(.control("右下组件", icon: ("rectangle.bottomhalf.filled", .systemTeal),
+                                          makeMenu(items: smallTitles, selected: smallCases.firstIndex(of: config.rightBottom) ?? 0) { idx in
+                                              apply { $0.rightBottom = smallCases.indices.contains(idx) ? smallCases[idx] : .accelTimer; $0.autoSwitchRightBottomToBMS = false }
+                                          }))
+            }
+            return [
+                SettingsSection("一键预设方案", footer: "选择预设后会立即生效，也可在下方自由混搭。", presets),
+                SettingsSection("左侧区域（222 × 252）", footer: "可选择整块大组件，或拆分为上下两个 222 × 121 小组件。", leftRows),
+                SettingsSection("右侧区域（222 × 252）", footer: "所有修改实时同步至 M Power 运动表盘。音乐组件受 iOS 权限限制仅支持 Apple Music。", rightRows)
+            ]
+        }
+    }
+
+    private func rideTrackSettingsPage() -> SettingsPageController {
+        page("F1 设置") {
+            let saved = TrackV4Config.saved
+            let modes = TrackBootMode.allCases
+            let boot = ChoiceMenu(items: modes.map(\.shortTitle))
+            boot.selectedSegmentIndex = modes.firstIndex(of: saved.bootMode) ?? 0
+            boot.addAction(UIAction { [weak boot] _ in
+                guard let index = boot?.selectedSegmentIndex, modes.indices.contains(index) else { return }
+                var next = TrackV4Config.saved
+                next.bootMode = modes[index]
+                next.save()
+            }, for: .valueChanged)
+            let effects = UISwitch()
+            effects.isOn = saved.performanceMode
+            effects.addAction(UIAction { [weak effects] _ in
+                guard let effects else { return }
+                var next = TrackV4Config.saved
+                next.performanceMode = effects.isOn
+                next.save()
+            }, for: .valueChanged)
+            return [SettingsSection("F1 竞速仪表", footer: "自动保存，下次打开 F1 时生效。", [
+                .control("开机动画", boot),
+                .control("流光与动效", effects)
+            ])]
+        }
+    }
+
+    private func navFirstSettingsPage() -> SettingsPageController {
+        page("领航设置") { [unowned self] in
+            let config = NavFirstConfig.saved
+            func menu(_ titles: [String], _ selected: Int, change: @escaping (inout NavFirstConfig, Int) -> Void) -> ChoiceMenu {
+                let control = ChoiceMenu(items: titles)
+                control.selectedSegmentIndex = selected
+                control.addAction(UIAction { [weak self, weak control] _ in
+                    guard let index = control?.selectedSegmentIndex, titles.indices.contains(index) else { return }
+                    var next = NavFirstConfig.saved
+                    change(&next, index)
+                    next.save()
+                    self?.reloadVisibleSettings()
+                }, for: .valueChanged)
+                return control
+            }
+            let modes = NavMapBackgroundMode.allCases
+            let kinds = NavWidgetKind.allCases
+            let presets: [SettingsRow] = NavWidgetPreset.allCases.map { preset in
+                var row = SettingsRow.action(preset.rawValue) { [weak self] in
+                    var next = NavFirstConfig.saved
+                    (next.slotA, next.slotB) = preset.slots
+                    next.save()
+                    self?.reloadVisibleSettings()
+                }
+                row.checked = { NavFirstConfig.saved.preset == preset }
+                return row
+            }
+            return [
+                SettingsSection("领航", footer: "4.3 寸只显示 A 摘要。选中另一栏的组件会交换位置；高德 Key 可在表盘内设置。", [
+                    .control("底图", icon: ("map.fill", .systemBlue), menu(modes.map(\.title), modes.firstIndex(of: config.mapBgMode) ?? 0) { $0.mapBgMode = modes[$1] }),
+                    .control("左栏 A", icon: ("rectangle.lefthalf.filled", .systemIndigo), menu(kinds.map(\.title), kinds.firstIndex(of: config.slotA) ?? 0) { $0.select(kinds[$1], forA: true) }),
+                    .control("右栏 B", icon: ("rectangle.righthalf.filled", .systemTeal), menu(kinds.map(\.title), kinds.firstIndex(of: config.slotB) ?? 0) { $0.select(kinds[$1], forA: false) })
+                ]),
+                SettingsSection("组件预设", presets)
+            ]
+        }
+    }
+
     private func yadeaOutputSections() -> [SettingsSection] {
         yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
         yadeaFullScreenSwitch.isEnabled = !running
@@ -6210,7 +6363,10 @@ extension ReceiverViewController {
             SettingsSection(CWL("骑行表盘"), footer: CWL("M Power、领航、F1 主题可独立投送到雅迪仪表；高德骑行导航需要自行申请 Web 服务 Key 并保存在本机钥匙串。"), [
                 .control(CWL("表盘主题"), icon: ("rectangle.on.rectangle", .systemIndigo), yadeaDashboardStyleControl),
                 .control(CWL("表盘配色"), icon: ("circle.lefthalf.filled", .systemBlue), yadeaDashboardThemeControl),
-                .action(CWL("社区主题与预览"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in self.showCommunityThemes() }
+                .action(CWL("社区主题与预览"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in self.showCommunityThemes() },
+                .page(CWL("表盘组件与布局"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in
+                    self.yadeaDashboardSettingsPage()
+                }
             ]),
             SettingsSection(CWL("雅迪 5/6/7 寸"), footer: CWL("参考最低仪表固件：5 寸 ≥ 1.44、6 寸 ≥ 1.28、7 寸 ≥ 1.94。iOS 不支持 Wi-Fi Direct，请在系统「设置 → 无线局域网」手动加入仪表 AP 热点（YD…ICM），并在「Wi-Fi 与网络」保存同一热点名称与密码后启动 CarPlay。IP 留空时自动尝试同网段 .1（默认 192.168.7.1）。"), rows),
             SettingsSection(CWL("连接前置操作（部分车型）"), footer: CWL("不是所有雅迪车型都需要。若启动后长时间没有画面，可按下面步骤重试。"), [
