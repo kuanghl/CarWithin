@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md) · [Website](https://www.carwithin.top/) · [Download](#download-and-install) · [Check compatibility](#dashboard-compatibility) · [Quick start](#quick-start) · [Report an issue](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.0.23](https://img.shields.io/badge/iOS-v1.0.23-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.0.24](https://img.shields.io/badge/iOS-v1.0.24-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.24) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
 **CarWithin brings navigation and music to your phone or a compatible dashboard.** Run CarPlay on your iPhone, in a browser or on a wireless CarLife head unit. Android receives CarLife on the same phone and supports touch input and Wi-Fi Direct dashboard streaming.
 
@@ -10,7 +10,7 @@
 
 | Platform | Package | Release notes | Source |
 | --- | --- | --- | --- |
-| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.23/CarWithin-1.0.23-unsigned.ipa) | [1.0.23 (36)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.23.tar.gz) |
+| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.24/CarWithin-1.0.24-unsigned.ipa) | [1.0.24 (37)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.24) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.24.tar.gz) |
 | Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
 
 **iOS** requires signing. Reuse your bundle ID and compatible signing credentials for upgrades. **Android** builds are published upstream and need a compatible provider such as Xiaomi CarWith or Baidu CarLife+.
@@ -22,10 +22,10 @@
 
 ### iPhone / iPad
 
-- Download `CarWithin-1.0.23-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
+- Download `CarWithin-1.0.24-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
 - Requires iOS/iPadOS 16.0+ on arm64. On-device CarPlay, audio, and background behavior are not fully tested on iOS 16.x. CarWithin uses private iOS interfaces, so compatibility may need re-verification after an OS update.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine). The unsigned IPA has no embedded entitlements, so re-signing takes them from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.24 && git push origin v1.0.24`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.25 && git push origin v1.0.25`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -35,12 +35,12 @@
 
 [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
 
-**iOS 1.0.23**
+**iOS 1.0.24**
 
-- Merged upstream CarWithin-main 1.1.3 (59 commits): experimental profiles for CFMOTO 450MT / 450NK / 675NK / 800NK Advanced, Wuyang Honda NWF150, GK STORR500 and Voge DS625X.
-- Improved Ninebot first-frame/decoder recovery, ZEEHO discovery and memory handling, and reduced browser video copies; fixed the 2025 Benelli 552X canvas and keepalive/frame replies for several dashboards.
-- Local CarPlay on iOS 16 now reports the startup stage that timed out and retries keyframe requests; fixed the Yadea telemetry watchdog not being cancelled after control verification.
-- Existing profile IDs stay unchanged and new upstream profiles use 70–72; Yadea projection, BLE telemetry, mirroring, wallpaper, channel lookup and cleanup confirmations are preserved.
+- Merged YadaFlow iOS 1.0.3 Yadea features: 4.3/5/6/7-inch instrument profiles, display-area cropping with dynamic calibration, M Power / Navigation / F1 ride dashboards, AMap navigation and MapKit snapshots, CoreMotion sensors, handlebar key mapping, community themes, bundled fonts and home preview artwork.
+- Added dashboard overlay during CarPlay and standalone Yadea dashboard casting; Yadea output settings now include Dashboard Preview & Startup Animation and Play Startup Animation entries.
+- Preserved the existing Yadea transport, BLE telemetry and CSV, BLE + Wi-Fi capture, wallpaper upload, ReplayKit mirroring, channel lookup, pre-operation hints, 2-second watchdog and double-confirm cleanup.
+- Fixed dashboard frames with no deadline never sending, native Navigation layout being cropped twice, cross-thread cache resets, standalone dashboard mode validation and preview playback state restoration.
 - For earlier releases, see the [release changelog](CHANGELOG.en.md).
 
 </details>

@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文** · [官网](https://www.carwithin.top/) · [下载](#下载与安装) · [查车型](#兼容车型与仪表速查) · [快速开始](#快速开始) · [反馈问题](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![iOS 1.0.23](https://img.shields.io/badge/iOS-v1.0.23-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![iOS 1.0.24](https://img.shields.io/badge/iOS-v1.0.24-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.24) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
 **CarWithin 让你在手机上使用车载导航和音乐，也能把画面投到兼容的仪表。** iPhone 可直接运行 CarPlay，还能投到浏览器和无线 CarLife 车机。Android 可接收本机 CarLife 画面，支持触控回传和 Wi-Fi Direct 仪表投屏。
 
@@ -10,7 +10,7 @@
 
 | 平台 | 安装包 | 版本说明 | 源码 |
 | --- | --- | --- | --- |
-| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.23/CarWithin-1.0.23-unsigned.ipa) | [1.0.23 (36)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.23.tar.gz) |
+| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.24/CarWithin-1.0.24-unsigned.ipa) | [1.0.24 (37)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.24) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.24.tar.gz) |
 | Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
 
 **iOS** 需自行签名，覆盖安装请沿用原 Bundle ID 和兼容签名。**Android** 构建来自上游，需兼容的车联组件，如小米 CarWith 或百度 CarLife+。
@@ -22,10 +22,10 @@
 
 ### iPhone / iPad
 
-- 在发布页 Assets 下载 `CarWithin-1.0.23-unsigned.ipa`，用你的侧载工具签名并安装。**覆盖更新时请沿用原来的 Bundle ID 和兼容的签名配置**，以保留 Wi-Fi 预设与车辆记录。
+- 在发布页 Assets 下载 `CarWithin-1.0.24-unsigned.ipa`，用你的侧载工具签名并安装。**覆盖更新时请沿用原来的 Bundle ID 和兼容的签名配置**，以保留 Wi-Fi 预设与车辆记录。
 - 最低要求 iOS/iPadOS 16.0（arm64）；iOS 16.x 上的本机 CarPlay、声音和后台行为尚未全面实测。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证兼容性。
 - 广播扩展的 Bundle ID 是主 App ID 加 `.TDSCarKitBroadcast`；重新签名时描述文件需要覆盖这个 ID（通配符即可）。未签名 IPA 不含嵌入的 entitlements，重新签名时权限取自你的描述文件。若需要自动读取当前 Wi-Fi 名称，请在 App ID 开启 Access WiFi Information（`com.apple.developer.networking.wifi-info`）。
-- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.24 && git push origin v1.0.24`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
+- 维护者发布：推送 `v*` 标签（如 `git tag v1.0.25 && git push origin v1.0.25`）会触发 GitHub Actions 构建，并创建同名 Release、上传 `CarWithin-<版本>-unsigned.ipa`。
 
 ### Android
 
@@ -35,12 +35,12 @@
 
 [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
 
-**iOS 1.0.23**
+**iOS 1.0.24**
 
-- 合并上游 CarWithin-main 1.1.3（59 个提交）：新增春风 450MT／450NK／675NK／800NK 高级版、五羊本田 NWF150、高金 STORR500、无极 DS625X 等实验档。
-- 改善九号首帧等待与解码恢复、极核仪表发现和内存管理，减少浏览器投屏的视频复制；修正贝纳利 552X 25 款画幅并完善多款仪表保活/拉帧应答。
-- iOS 16 本机启动超时会提示阶段并补请求关键帧；修复控制验证通过后未取消雅迪遥测看门狗的问题。
-- 台铃七寸及既有档位编号不变，上游新增档位使用 70–72；保留雅迪投屏、BLE 遥测、镜像、壁纸、信道查询与清理确认等本地功能。
+- 合入 YadaFlow iOS 1.0.3 雅迪能力：4.3／5／6／7 寸档位、显示区域裁剪与动态校准、M Power／领航／F1 骑行表盘、高德骑行导航与 MapKit 快照、CoreMotion 传感器、仪表按键映射、社区主题及随包字体和预览图。
+- 支持 CarPlay 中叠加表盘或独立投送雅迪表盘；「输出设置 → 雅迪」新增「表盘预览与开机动画」「开机动画播放」入口。
+- 保留原有雅迪传输、BLE 整车遥测与 CSV、BLE+Wi-Fi 抓包、壁纸、ReplayKit 屏幕镜像、信道查询、前置提示、2 秒看门狗与清理二次确认。
+- 修复表盘帧无过期时间时不发送、领航原生布局重复裁剪、缓存重置跨线程写入、独立表盘前置模式校验和预览播放结束状态恢复等问题。
 - 以往版本见[版本更新记录](CHANGELOG.md)。
 
 </details>

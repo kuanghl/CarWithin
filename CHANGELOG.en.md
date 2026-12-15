@@ -4,6 +4,13 @@
 
 For release packages, checksums, and full release assets, see [GitHub Releases](https://github.com/xmz28/CarWithin/releases).
 
+## What’s new in 1.0.24
+
+- Merged YadaFlow iOS 1.0.3 Yadea features: 4.3/5/6/7-inch instrument profiles, display-area cropping with dynamic calibration, M Power / Navigation / F1 ride dashboards, AMap navigation and MapKit snapshots, CoreMotion sensors, handlebar key mapping, community themes, bundled fonts and home preview artwork.
+- Added dashboard overlay during CarPlay and standalone Yadea dashboard casting; Yadea output settings now include Dashboard Preview & Startup Animation and Play Startup Animation entries.
+- Preserved the existing Yadea transport, BLE telemetry and CSV, BLE + Wi-Fi capture, wallpaper upload, ReplayKit mirroring, channel lookup, pre-operation hints, 2-second watchdog and double-confirm cleanup.
+- Fixed dashboard frames with no deadline never sending, native Navigation layout being cropped twice, cross-thread cache resets, standalone dashboard mode validation and preview playback state restoration.
+
 ## What’s new in 1.0.23
 
 - Merged upstream CarWithin-main 1.1.3 (59 commits): experimental profiles for CFMOTO 450MT / 450NK / 675NK / 800NK Advanced, Wuyang Honda NWF150, GK STORR500 and Voge DS625X.
