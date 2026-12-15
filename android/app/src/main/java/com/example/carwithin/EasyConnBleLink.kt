@@ -147,8 +147,11 @@ internal class EasyConnBleLink(
     private var routeDelivered = false
     private var deliveredRemoteIp: String? = null
     private var buildNetRetries = 0
+    private var buildNetRetryPending = false
     private var p2pStarted = false
     private var apInfoSent = false
+    private val groupLease = GroupLease()
+    private var busyRetries = 0
     private var p2pManager: WifiP2pManager? = null
     private var p2pChannel: WifiP2pManager.Channel? = null
     private var receiverRegistered = false
@@ -160,6 +163,13 @@ internal class EasyConnBleLink(
     }
     private val writeTimeout = Runnable {
         fail("亿连仪表蓝牙写入超时")
+    }
+    private val buildNetRetry = Runnable {
+        buildNetRetryPending = false
+        if (!closed && !p2pStarted) {
+            buildNetRetries++
+            enqueueFrame(EasyConnBleProtocol.buildNetRequestFrame())
+        }
     }
     private val groupPollTask = object : Runnable {
         override fun run() {
@@ -309,6 +319,8 @@ internal class EasyConnBleLink(
                 EasyConnBleProtocol.CMD_HANDSHAKE_RESP -> {
                     onLog("亿连 BLE：收到握手响应 (0x59, ${frame.payload.size} 字节)，请求建网 (0x50)")
                     onStatus("蓝牙握手成功，正在请求建网…", true)
+                    main.removeCallbacks(buildNetRetry)
+                    buildNetRetryPending = false
                     buildNetRetries = 0
                     enqueueFrame(EasyConnBleProtocol.buildNetRequestFrame())
                 }
@@ -316,18 +328,17 @@ internal class EasyConnBleLink(
                     val status = EasyConnBleProtocol.parseBuildNetStatus(frame.payload)
                     onLog("亿连 BLE：建网响应 (0x50) status=$status")
                     if (status == EasyConnBleProtocol.BUILD_STATUS_NOT_READY) {
-                        if (++buildNetRetries <= 10) {
-                            main.postDelayed({
-                                if (!closed && !p2pStarted) {
-                                    enqueueFrame(EasyConnBleProtocol.buildNetRequestFrame())
-                                }
-                            }, 350)
+                        if (p2pStarted || buildNetRetryPending) continue
+                        if (buildNetRetries < 30) {
+                            buildNetRetryPending = main.postDelayed(buildNetRetry, 350)
                         } else {
                             fail("仪表未就绪建网（status=-1），请重新进入仪表 WIFI 连接页")
                         }
                     } else if (status == EasyConnBleProtocol.BUILD_STATUS_PHONE_P2P_GO || status == 0) {
                         if (!p2pStarted) {
                             p2pStarted = true
+                            main.removeCallbacks(buildNetRetry)
+                            buildNetRetryPending = false
                             startP2pGroup()
                         }
                     } else {
@@ -374,18 +385,24 @@ internal class EasyConnBleLink(
         }
         receiverRegistered = true
 
+        checkThenCreate()
+    }
+
+    private fun checkThenCreate() {
+        if (closed) return
+        val manager = p2pManager ?: return
+        val channel = p2pChannel ?: return
         manager.requestGroupInfo(channel) { existing ->
             if (closed) return@requestGroupInfo
-            if (existing != null) {
-                onLog("亿连 P2P：清理旧 P2P 组 (${existing.networkName})")
-                manager.removeGroup(channel, object : WifiP2pManager.ActionListener {
-                    override fun onSuccess() { if (!closed) createGroupInternal() }
-                    override fun onFailure(reason: Int) { if (!closed) createGroupInternal() }
-                })
-            } else {
-                createGroupInternal()
-            }
+            if (existing != null) fail("已有其他 Wi-Fi Direct 连接，请先断开后重试")
+            else createGroupInternal()
         }
+    }
+
+    private fun retryBusy(reason: Int): Boolean {
+        if (reason != WifiP2pManager.BUSY || busyRetries++ >= 6) return false
+        main.postDelayed(::checkThenCreate, 500)
+        return true
     }
 
     private fun createGroupInternal() {
@@ -406,6 +423,7 @@ internal class EasyConnBleLink(
                 manager.createGroup(channel, config, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
                         if (!closed) {
+                            groupLease.created(ssid, pwd)
                             onLog("亿连 P2P：5GHz 组主创建请求成功，等待接口就绪")
                             main.post(groupPollTask)
                         }
@@ -413,6 +431,7 @@ internal class EasyConnBleLink(
 
                     override fun onFailure(reason: Int) {
                         if (!closed) {
+                            if (retryBusy(reason)) return
                             onLog("亿连 P2P：5GHz 组主失败（$reason），回退到默认创建")
                             createDefaultGroup()
                         }
@@ -430,13 +449,14 @@ internal class EasyConnBleLink(
         manager.createGroup(channel, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
                 if (!closed) {
+                    groupLease.created()
                     onLog("亿连 P2P：默认组主创建请求成功，等待接口就绪")
                     main.post(groupPollTask)
                 }
             }
 
             override fun onFailure(reason: Int) {
-                if (!closed) fail("创建 Wi-Fi Direct 热点失败（$reason），请关闭手机个人热点并打开 Wi-Fi 后重试")
+                if (!closed && !retryBusy(reason)) fail("创建 Wi-Fi Direct 热点失败（$reason），请关闭手机个人热点并打开 Wi-Fi 后重试")
             }
         })
     }
@@ -458,6 +478,7 @@ internal class EasyConnBleLink(
         val iface = group.`interface`.orEmpty()
         if (ssid.isEmpty() || pwd.isEmpty() || iface.isEmpty()) return
 
+        if (!groupLease.confirm(ssid, pwd, iface)) return
         val local = findLocalIpv4(iface) ?: return
         p2pInterface = iface
         localIp = local
@@ -612,10 +633,29 @@ internal class EasyConnBleLink(
         p2pManager = null
         p2pChannel = null
         if (manager != null && channel != null) {
-            runCatching { manager.removeGroup(channel, null) }
-            if (Build.VERSION.SDK_INT >= 27) {
-                runCatching { channel.close() }
+            var finished = false
+            fun finish() {
+                if (finished) return
+                finished = true
+                if (Build.VERSION.SDK_INT >= 27) runCatching { channel.close() }
             }
+            main.postDelayed({ finish() }, 2500)
+            runCatching {
+                manager.requestGroupInfo(channel) { group ->
+                    if (finished) return@requestGroupInfo
+                    if (group == null || !group.isGroupOwner ||
+                        !groupLease.owns(group.networkName, group.passphrase, group.`interface`)) {
+                        finish()
+                        return@requestGroupInfo
+                    }
+                    runCatching {
+                        manager.removeGroup(channel, object : WifiP2pManager.ActionListener {
+                            override fun onSuccess() = finish()
+                            override fun onFailure(reason: Int) = finish()
+                        })
+                    }.onFailure { finish() }
+                }
+            }.onFailure { finish() }
         }
     }
 

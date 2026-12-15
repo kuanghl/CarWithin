@@ -137,14 +137,16 @@ private val instrumentBrands = listOf(
     "极核" to listOf(InstrumentModel.ZEEHO, InstrumentModel.ZEEHO_AE5I, InstrumentModel.ZEEHO_SEPLUS, InstrumentModel.ZEEHO_AE2, InstrumentModel.ZEEHO_AE4I, InstrumentModel.ZEEHO_AE6, InstrumentModel.ZEEHO_AE3),
     "春风" to listOf(InstrumentModel.CFMOTO_5, InstrumentModel.CFMOTO_62, InstrumentModel.CFMOTO_700MT,
         InstrumentModel.CFMOTO_800MT, InstrumentModel.CFMOTO_800MTX, InstrumentModel.CFMOTO_675SRR, InstrumentModel.CFMOTO_500SR),
-    "本田" to listOf(InstrumentModel.HONDA_NS150LA, InstrumentModel.HONDA_NS125LA, InstrumentModel.HONDA_NS150GX, InstrumentModel.HONDA_NWG150),
-    "赛科龙" to listOf(InstrumentModel.ZONGSHEN_RT150E),
+    "本田" to listOf(InstrumentModel.HONDA_NS150LA, InstrumentModel.HONDA_NS125LA, InstrumentModel.HONDA_NS150GX, InstrumentModel.HONDA_NWG150, InstrumentModel.HONDA_NWF150, InstrumentModel.WUYANG_NWT150_PRO_2025),
+    "赛科龙" to listOf(InstrumentModel.ZONGSHEN_RT150E, InstrumentModel.ZONGSHEN_RT250, InstrumentModel.ZONGSHEN_RC401),
     "贝纳利" to listOf(InstrumentModel.BENELLI_TRK, InstrumentModel.BENELLI_552X_2024),
-    "无极" to listOf(InstrumentModel.VOGE_DS800X, InstrumentModel.VOGE_SR150C),
+    "无极" to listOf(InstrumentModel.VOGE_DS800X, InstrumentModel.VOGE_SR150C, InstrumentModel.VOGE_SR250GT),
     "升仕" to listOf(InstrumentModel.ZONTES_150D, InstrumentModel.ZONTES_368E, InstrumentModel.ZONTES_368G, InstrumentModel.ZONTES_703RR),
-    "钱江" to listOf(InstrumentModel.QJ_SRT550, InstrumentModel.QJ_SAISA_450),
+    "豪爵" to listOf(InstrumentModel.HAOJUE_UFR150_VVL),
+    "钱江" to listOf(InstrumentModel.QJ_SRT550, InstrumentModel.QJ_SAISA_450, InstrumentModel.QJ_SAISA_550_ES, InstrumentModel.QJ_SAI_600_RS),
     "首驱" to listOf(InstrumentModel.SHOUQU_43, InstrumentModel.SHOUQU_FIVE, InstrumentModel.SHOUQU_FIVE_JPEG, InstrumentModel.SHOUQU_62),
-    "凯越" to listOf(InstrumentModel.KOVE_625X, InstrumentModel.KOVE_450RR_MAN_ISLAND_1, InstrumentModel.KOVE_450R_2024, InstrumentModel.KOVE_450RR_MAN_ISLAND_2, InstrumentModel.KOVE_450RR_HP, InstrumentModel.KOVE_450R, InstrumentModel.KOVE_450_RALLY, InstrumentModel.KOVE_800X, InstrumentModel.KOVE_800X_HARD),
+    "张雪" to listOf(InstrumentModel.ZXMOTO_820R, InstrumentModel.ZXMOTO_500RR_2025, InstrumentModel.ZXMOTO_500RR_2026),
+    "凯越" to listOf(InstrumentModel.KOVE_625X, InstrumentModel.KOVE_450RR_MAN_ISLAND_1, InstrumentModel.KOVE_450R_2024, InstrumentModel.KOVE_450RR_MAN_ISLAND_2, InstrumentModel.KOVE_450RR_HP, InstrumentModel.KOVE_450R, InstrumentModel.KOVE_450_RALLY, InstrumentModel.KOVE_800X, InstrumentModel.KOVE_800X_HARD, InstrumentModel.KOVE_800X_TRAVEL_2023),
     "摩托莫里尼" to listOf(InstrumentModel.MORINI_XCAPE_1200),
 )
 
@@ -167,6 +169,7 @@ class MainActivity : ComponentActivity() {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             projection = (binder as ProjectionService.LocalBinder).service
             if (resumed) projection?.resumeAntBattery()
+            runCarLifeShortcut()
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -287,6 +290,7 @@ class MainActivity : ComponentActivity() {
         preferredHost = LocalCarLifeHost.entries.firstOrNull { it.name == savedHost }
         bound = bindService(Intent(this, ProjectionService::class.java), connection, Context.BIND_AUTO_CREATE)
         setContent { CarWithinTheme { Interface() } }
+        CarLifeShortcut.publish(this)
     }
 
     override fun onResume() {
@@ -298,6 +302,33 @@ class MainActivity : ComponentActivity() {
         honorAdapterNeedsHost = LocalCarLifeHost.honorAdapterNeedsSeparateHost { name ->
             runCatching { packageManager.getPackageInfo(name, 0) }.isSuccess
         }
+        runCarLifeShortcut()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        runCarLifeShortcut()
+    }
+
+    private fun runCarLifeShortcut() {
+        val service = projection ?: return
+        if (!resumed) return
+        when (CarLifeShortcut.consume(intent)) {
+            CarLifeShortcut.START -> startLocalCarLife(service)
+            CarLifeShortcut.STOP -> service.stopCarLife()
+            null -> Unit
+        }
+    }
+
+    private fun startLocalCarLife(service: ProjectionService) {
+        val host = selectedHost
+        if (!service.startCarLife(withInstrument = true, canReconnect = hasWifiPermission(), host = host)) return
+        service.setFullAmapPending(fullAmapEnabled)
+        if (fullAmapEnabled && !unrestricted) service.record("省电策略未设为无限制，锁屏后 CarLife 会断流")
+        if (host == LocalCarLifeHost.XIAOMI && fullAmapEnabled) warmUpAmapForXiaomi()
+        if (host == null) service.record("请手动打开系统车联组件或独立百度 CarLife+")
+        else host.launch(this, service::record)
     }
 
     override fun onPause() {
@@ -372,7 +403,7 @@ class MainActivity : ComponentActivity() {
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    AndroidUpdates.markChecked(this@MainActivity)
+                    AndroidUpdates.markChecked(this@MainActivity, failed = true)
                     if (manual) result = UpdateResult("检查更新失败", failure.message ?: "请稍后重试")
                 } finally {
                     checking = false
@@ -414,15 +445,17 @@ class MainActivity : ComponentActivity() {
         }
         BackHandler(page != Page.HOME) { back() }
         val inFullscreen = (page == Page.FULLSCREEN || floatingPreview) && service != null
-        val preserveVirtualIme = inFullscreen && fullAmapEnabled
-        DisposableEffect(preserveVirtualIme) {
-            if (preserveVirtualIme) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            }
+        val previewVisible = inFullscreen ||
+            (page == Page.HOME && service != null && state.carLifeRunning && state.pictureReady)
+        val hasModal = result != null || releaseDetails != null || downloadingUpdate != null
+        val preserveVirtualIme = previewVisible && fullAmapEnabled && !hasModal
+        // Keep Home eligible for Back while the preview's input method belongs to the virtual display.
+        val previewFocusFlag = if (inFullscreen) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            else WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        DisposableEffect(preserveVirtualIme, previewFocusFlag) {
+            if (preserveVirtualIme) window.addFlags(previewFocusFlag)
             onDispose {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                if (preserveVirtualIme) window.clearFlags(previewFocusFlag)
             }
         }
         val fullscreenLandscape = page == Page.FULLSCREEN && !floatingPreview && service != null && state.width >= state.height
@@ -651,7 +684,8 @@ class MainActivity : ComponentActivity() {
                                                     navigationPreferences.edit().putBoolean("full_amap", enabled).apply()
                                                 })
                                             })
-                                            if (fullAmapEnabled && state.model != InstrumentModel.BROWSER) {
+                                            if ((fullAmapEnabled || state.model == InstrumentModel.CFMOTO_800MTX) &&
+                                                state.model != InstrumentModel.BROWSER) {
                                                 Rule()
                                                 var resolutionExpanded by remember { mutableStateOf(false) }
                                                 Box {
@@ -659,6 +693,7 @@ class MainActivity : ComponentActivity() {
                                                         ?: (state.resolvedCanvasWidth to state.resolvedCanvasHeight)
                                                     val resValue = when (state.resolutionMode) {
                                                         CarLifeResolutionMode.PHONE_PROPORTIONAL,
+                                                        CarLifeResolutionMode.INSTRUMENT_SMOOTH,
                                                         CarLifeResolutionMode.INSTRUMENT_PROPORTIONAL ->
                                                             "${state.resolutionMode.title}（${currentCanvas.first}×${currentCanvas.second}）"
                                                         else -> state.resolutionMode.title
@@ -670,6 +705,7 @@ class MainActivity : ComponentActivity() {
                                                             val size = service?.resolvedCanvasFor(mode, state.model)
                                                             val label = when (mode) {
                                                                 CarLifeResolutionMode.PHONE_PROPORTIONAL,
+                                                                CarLifeResolutionMode.INSTRUMENT_SMOOTH,
                                                                 CarLifeResolutionMode.INSTRUMENT_PROPORTIONAL ->
                                                                     if (size != null) "${mode.title} · ${size.first}×${size.second}（${mode.note}）"
                                                                     else "${mode.title}（${mode.note}）"
@@ -706,6 +742,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Rule()
                                         Setting(Icons.Outlined.Build, Indigo, "诊断与实验") { page = Page.DIAGNOSTICS }
+                                        Rule()
+                                        Setting(Icons.Outlined.Share, Indigo, "反馈与建议", "车型实测问卷", external = true) {
+                                            open("https://v.wjx.cn/vm/e5IX6eZ.aspx")
+                                        }
                                         Rule()
                                         Setting(Icons.Outlined.Info, Blue, "关于", BuildConfig.VERSION_NAME) { page = Page.ABOUT }
                                     }
@@ -934,8 +974,10 @@ class MainActivity : ComponentActivity() {
                         Text(
                             when {
                                 state.carLifeRunning -> state.source
-                                else -> selectedHost?.title ?: if (honorAdapterNeedsHost)
-                                    "荣耀内置转换盒不支持同机连接" else "需要兼容车联组件"
+                                selectedHost != null -> selectedHost?.title.orEmpty()
+                                LocalCarLifeHost.HONOR in installedHosts -> "请在设置中选择荣耀车联（实验）"
+                                honorAdapterNeedsHost -> "荣耀内置转换盒不支持同机连接"
+                                else -> "需要兼容车联组件"
                             },
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
                         )
@@ -943,7 +985,8 @@ class MainActivity : ComponentActivity() {
                 }
                 if (!state.carLifeRunning && selectedHost == null && honorAdapterNeedsHost) {
                     Text(
-                        "请在荣耀应用市场安装独立百度 CarLife+（包名 com.baidu.carlife），再返回重试。",
+                        if (LocalCarLifeHost.HONOR in installedHosts) "可手动选择荣耀车联，也可安装独立百度 CarLife+。"
+                        else "请在荣耀应用市场安装独立百度 CarLife+（包名 com.baidu.carlife），再返回重试。",
                         color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -951,15 +994,7 @@ class MainActivity : ComponentActivity() {
                 Button(
                     onClick = {
                         if (state.carLifeRunning) service.stopCarLife()
-                        else {
-                            val host = selectedHost
-                            if (service.startCarLife(withInstrument = true, canReconnect = hasWifiPermission(), host = host)) {
-                                service.setFullAmapPending(fullAmapEnabled)
-                                if (fullAmapEnabled && !unrestricted) service.record("省电策略未设为无限制，锁屏后 CarLife 会断流")
-                                if (host == null) service.record("请手动打开系统车联组件或独立百度 CarLife+")
-                                else host.launch(this@MainActivity, service::record)
-                            }
-                        }
+                        else startLocalCarLife(service)
                     },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(15.dp),
@@ -977,6 +1012,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(15.dp),
                     ) { Text("在车机画面打开高德完整地图") }
+                    if (selectedHost == LocalCarLifeHost.XIAOMI) {
+                        Text("若导航无语音或没有退出键，请在 CarWith 中将其他地图排在高德前面。无法打开时，先在手机上启动一次高德再试。",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (!unrestricted) {
                         TextButton(onClick = ::openAppDetails, modifier = Modifier.fillMaxWidth()) {
                             Text("锁屏会断流 · 把省电策略设为「无限制」", color = Orange)
@@ -1050,6 +1089,8 @@ class MainActivity : ComponentActivity() {
                     when {
                         state.connecting -> "连接期间请保持仪表在投屏页面。"
                         state.connected -> state.output
+                        state.model.is500rr -> "退出原厂投屏，手机加入仪表 Wi-Fi，再到连接设置核对网关。"
+                        state.model == InstrumentModel.ZONGSHEN_RC401 -> "让仪表加入手机热点，再到连接设置填写仪表 IP。"
                         else -> "让仪表进入投屏模式，再到连接设置扫描并选择仪表。"
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -1145,13 +1186,41 @@ class MainActivity : ComponentActivity() {
             return
         }
         var editingArea by remember(state.model) { mutableStateOf(false) }
+        var readingInstrumentQr by remember(state.model) { mutableStateOf(false) }
+        if (readingInstrumentQr) InstrumentQrDialog { readingInstrumentQr = false }
         Group("输出设置") {
             ModelSelector(service, state)
             Rule()
             Setting(Icons.Outlined.Build, Gray, "显示区域", enabled = !state.outputRunning) { editingArea = true }
             Rule()
             Setting(Icons.Outlined.CheckCircle, Blue, state.connection)
-            if (!state.connected && !state.connecting && !state.model.usesEasyConnBle) {
+            Rule()
+            Setting(Icons.Outlined.Share, Indigo, "仪表二维码") { readingInstrumentQr = true }
+            if (!state.connected && state.model == InstrumentModel.ZONGSHEN_RC401) {
+                var address by remember { mutableStateOf("") }
+                Text("在手机上开启个人热点，让仪表加入。若仪表未激活，请先用原厂应用激活并退出投屏。",
+                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.OutlinedTextField(
+                    value = address, singleLine = true,
+                    onValueChange = { address = it.trim().take(15) },
+                    label = { Text("热点设备列表中的仪表 IPv4 地址") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Setting(Icons.Outlined.Share, Indigo, "使用本机热点连接仪表", enabled = address.isNotBlank()) {
+                    service.connectRc401(address)
+                }
+            } else if (!state.connected && state.model.is500rr) {
+                var gateway by remember(state.model) { mutableStateOf(service.instrumentGateway()) }
+                Text("请先让手机加入仪表热点。仅在当前 Wi-Fi 的网关与下方地址一致时连接。",
+                    Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.OutlinedTextField(
+                    value = gateway, singleLine = true,
+                    onValueChange = { gateway = it.trim().take(15) },
+                    label = { Text("仪表热点网关 IPv4") },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                Setting(Icons.Outlined.Share, Indigo, "使用当前 Wi-Fi 热点（AP）", enabled = gateway.isNotBlank()) {
+                    service.connectInstrumentAp(gateway)
+                }
+            } else if (!state.connected && !state.connecting && !state.model.usesEasyConnBle) {
                 Rule()
                 Setting(Icons.Outlined.Search, Blue, "扫描仪表", onClick = ::scan)
                 Rule()
@@ -1386,9 +1455,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // HyperOS may block a cold launch onto the CarWith display. Keep the current
+    // navigation task intact and return to the existing CarWithin activity.
+    private fun warmUpAmapForXiaomi() {
+        val amap = packageManager.getLaunchIntentForPackage("com.autonavi.minimap")
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            ?: return
+        val self = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        runCatching { startActivities(arrayOf(amap, self)) }
+    }
+
     private suspend fun openFullAmap(service: ProjectionService, width: Int, height: Int, resumeExisting: Boolean = false) {
         if (Build.VERSION.SDK_INT < 29 || !fullAmapEnabled) return
-        val amap = if (resumeExisting) {
+        val amap = if (resumeExisting || selectedHost == LocalCarLifeHost.XIAOMI) {
             // The regular launcher brings the map task forward without ending current guidance.
             packageManager.getLaunchIntentForPackage("com.autonavi.minimap")
                 ?.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED) ?: return

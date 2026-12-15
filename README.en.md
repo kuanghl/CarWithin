@@ -1,229 +1,61 @@
-# CarWithin
+![CarWithin · iOS / Android](docs/images/carwithin-banner.webp)
 
-**English** · [简体中文](README.md) · [Website & Compatibility](https://www.carwithin.top/)
+**English** · [简体中文](README.md) · [Website](https://www.carwithin.top/) · [Download](#download-and-install) · [Check compatibility](#dashboard-compatibility) · [Quick start](#quick-start) · [Report an issue](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![Release](https://img.shields.io/github/v/release/kuanghl/CarWithin?label=release)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.0.22](https://img.shields.io/badge/iOS-v1.0.22-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
-CarWithin runs CarPlay on the same iPhone that generates its interface. Use CarPlay directly on your iPhone for navigation and music, or send the display to a head unit browser, tablet, computer, wireless CarLife receiver, or compatible scooter/motorcycle dashboard on the local network. Browser and CarLife outputs support touch input back to CarPlay.
-
-![CarWithin connection diagram showing playback on iPhone and output to a browser, wireless CarLife, compatible dashboards, or experimental AirPlay.](docs/images/carwithin-connections-en.png)
+**CarWithin brings navigation and music to your phone or a compatible dashboard.** Run CarPlay on your iPhone, in a browser or on a wireless CarLife head unit. Android receives CarLife on the same phone and supports touch input and Wi-Fi Direct dashboard streaming.
 
 ## Download and install
 
-**Official CarWithin downloads:** Get the iOS app from this repository’s [GitHub Releases](https://github.com/kuanghl/CarWithin/releases) or the [project website](https://www.carwithin.top/#download). Android builds are published upstream. See the release assets for the IPA and matching source archives.
+| Platform | Package | Release notes | Source |
+| --- | --- | --- | --- |
+| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.22/CarWithin-1.0.22-unsigned.ipa) | [1.0.22 (35)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.22.tar.gz) |
+| Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
+
+**iOS** requires signing. Reuse your bundle ID and compatible signing credentials for upgrades. **Android** builds are published upstream and need a compatible provider such as Xiaomi CarWith or Baidu CarLife+.
+
+[Download page](https://www.carwithin.top/#download) · [All iOS releases](https://github.com/kuanghl/CarWithin/releases) · [Upstream releases](https://github.com/xmz28/CarWithin/releases)
+
+<details>
+<summary>Installation, upgrades and changes</summary>
 
 ### iPhone / iPad
 
-- [Download from GitHub Releases](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22). The current version is **1.0.22 (build 35)**.
-- Download `CarWithin-1.0.22-unsigned.ipa` and sign and install it with an IPA sideloading tool using your own signing setup. Follow any iOS prompts for developer trust or Developer Mode. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
-- The minimum installation target is iOS/iPadOS 16.0 on arm64; iOS 15 is not supported. Same-device CarPlay, audio, and background behavior still need testing on iOS 16.x hardware. CarWithin uses private iOS interfaces. Compatibility depends on the device, OS version, and signing setup, and OS updates can affect it.
-- The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine).
-- The unsigned IPA has no embedded entitlements; when you re-sign it, the entitlements come from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID. Local network and Bonjour access use the system local-network permission and do not require the multicast entitlement.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.22 && git push origin v1.0.22`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Download `CarWithin-1.0.22-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
+- Requires iOS/iPadOS 16.0+ on arm64. On-device CarPlay, audio, and background behavior are not fully tested on iOS 16.x. CarWithin uses private iOS interfaces, so compatibility may need re-verification after an OS update.
+- The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine). The unsigned IPA has no embedded entitlements, so re-signing takes them from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.23 && git push origin v1.0.23`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
-[Download Android 1.1.0 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.0/CarWithin-Android-1.1.0.apk) · [Release notes](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.0) · [Matching source](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.0/CarWithin-Android-1.1.0-source.zip) · [Setup and dashboard compatibility](android/README.en.md)
-
 - Requires Android 8.0+. Running CarLife on the same phone requires a compatible CarLife component. Existing users can update under Settings → About → Check for updates.
 
-## What’s new in 1.0.22
+**Android 1.1.5** adds experimental Voge SR250GT Gen 2 Pro and ZXMOTO 500RR (2025 and 2026) profiles with a session retry on the same connection.
 
-- Merged upstream CarWithin-main 1.1.2 (65 commits): vehicle preset import with declarative protocols, Debug Mode, experimental profiles for the Wuyang Honda NWT150 Pro and CFMOTO 450MT / 450NK / 675NK / 800NK Advanced.
+[![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
+
+**iOS 1.0.22**
+
+- Merged upstream CarWithin-main 1.1.2 (65 commits): vehicle preset import with declarative protocols, Debug Mode, and experimental profiles for the Wuyang Honda NWT150 Pro and CFMOTO 450MT / 450NK / 675NK / 800NK Advanced.
 - Fixed NWG150 reconnect loops, Voge 250RR frame backlog and artifacts, and the CFMOTO 800MT-X portrait layout; fixed stale primary data after a YanYang BMS auxiliary read timeout.
 - Added Settings → Vehicle Presets for importing `.cwprofile` files from local storage, GitHub links, or QR codes; the Logs page now has Debug Mode for viewing, exporting, and clearing stored logs.
 - TAILG 7-inch keeps persisted ID 61, CFMOTO 800MT-X and Voge 250RR keep 63/64, and new upstream profiles use 65–69 so saved selections are not overwritten.
 - Kept the local Yadea projection, BLE telemetry, channel lookup, pre-operation hints, and cleanup confirmations.
-
-## What’s new in 1.0.21
-
-- Merged upstream CarWithin-main: CarLink direct output, CFMOTO 800MT-X and VOGE 250RR experimental profiles, plus iOS 16 startup timing and instrument auto-start improvements.
-- Fixed the system overlay left on the local preview after closing Picture in Picture; slimmed the EasyConn dependency and added the CarLink build configuration.
-- TAILG 7-inch keeps persisted ID 61; CFMOTO 800MT-X and VOGE 250RR use 63/64 and CarLink direct uses 201 to avoid collisions with existing saved profiles.
-- Merged the upstream Start Local CarPlay and Stop CarPlay Shortcuts actions. They can run from a Wi-Fi trigger, open the app, and use the currently selected output profile.
-- Yadea projection, channel lookup, pre-operation hints, telemetry export and cleanup remain unchanged.
-
-## What’s new in 1.0.20
-
-- Stopping CarPlay now disconnects Yadea vehicle BLE immediately and disables telemetry parsing and BLE/Wi-Fi capture writes; a 2-second watchdog covers control-connection loss.
-- The telemetry page exports telemetry CSV and BLE + Wi-Fi capture JSONL from two separate rows, and clears them separately.
-- Diagnostics & Labs › Logs now includes Clear diagnostic log.
-- The telemetry CSV, raw capture and diagnostic log cleanup actions require a second confirmation.
-- Removed the duplicate Yadea card connection-settings entry; use Output Settings instead.
-
-## What’s new in 1.0.19
-
-- Merged 29 upstream CarWithin-main 1.0.11 commits: TAILG 7-inch, Zontes 150D, and ZEEHO AE3 / AE3i presets plus the Benelli 552X / EasyConn legacy video path.
-- Corrected the AE5i Pro and generic 2024 Benelli 552X canvases; improved Ninebot 5/7-inch reconnects, Shouqu connection-loss handling, and CFMoto/ZEEHO 6.2-inch recovery auto-start.
-- Live Activities are off by default on new installations; existing preferences are retained.
-- TAILG 7-inch now uses its own persisted ID 61; an upstream saved value of 54 migrates when the TAILG address is present.
-- Yadea projection, frame-rate/quality/scale controls, BLE + Wi-Fi capture, and all existing vehicle presets are retained.
-
-## What’s new in 1.0.18
-
-- Removed the Start/Stop CarWithin Projection Shortcuts actions and the lock-screen auto-start settings page; use the in-app “Auto-start CarPlay / start when joining dashboard Wi-Fi” controls instead. The related Keychain background-read changes were reverted.
-- Yadea teardown now ignores an `0xF1` rejection of `0x11 NAV_END` and keeps waiting for the `0x13` stop acknowledgement.
-- With Yadea auto-reconnect disabled, the status now points to Retry Dashboard; the congestion log reports the actual preset values.
-- High quality now targets the 80 KiB protocol limit; English translations were added for the new settings copy.
-- Ninebot 7-inch reconnect timeouts now use the shared constant, with a comment for conversation rollover.
-
-## What’s new in 1.0.17
-
-- Merged upstream CarWithin-main: Ninebot 5/7-inch reconnect and KCP conversation recovery, optional Bluetooth frame logging, ZEEHO AE5i/AE5i Pro 1024×484 full-screen canvas fix, and Android battery settings/BMS record updates.
-- Yadea adds target frame rate (Auto/6–20 FPS), quality/anti-stutter presets, picture scale, vertical position, and auto-reconnect settings.
-- Yadea now defaults to aspect-fill; use scale/position to avoid the dashboard status bar and yellow P indicator.
-- Added Start/Stop CarWithin Projection Shortcuts actions that can start from the lock screen; the MFi identity Keychain item is readable after first unlock (removed in 1.0.18).
-- BLE vehicle telemetry and BLE + Wi-Fi capture are merged into one analysis switch, off by default; existing settings migrate automatically.
-- Yadea now sends `0x11 NAV_END` before the `0x13` stop command.
-
-## What’s new in 1.0.16
-
-- Synced upstream 1.0.10: ZXMOTO 820R, ZEEHO AE6, Wuyang Honda NWG150, Haojue UFR150, handlebar keys/volume control, BMS scan ordering and ANT channel updates, and KOVE 450RR reconnect recovery.
-- Added a unified BLE + Wi-Fi protocol capture: `CaptureLogger` persists records, `CaptureRecord` defines the JSONL format, `BLEHooks` taps GATT callbacks, and `WiFiHooks` taps TCP 8888 / UDP 8889.
-- BLE records advertisements, services/characteristics, every write and notification; Wi-Fi records complete TCP control frames, JPEG sequence/length, and the first UDP datagram header. Authentication keys remain redacted.
-- Export `CarWithin-yadea-capture-*.jsonl` from Yadea telemetry or Output settings for Python decoding and completing the BMS/control protocol.
-- BLE telemetry and BLE + Wi-Fi protocol capture are now independent analysis switches, off by default; when off, CarWithin does not auto-connect vehicle BLE, parse or record telemetry, or write capture files, and normal Wi-Fi projection is unaffected (merged into one switch in 1.0.17).
-
-## What’s new in 1.0.15
-
-- Merged upstream CarWithin 1.0.9: Ninebot auto-start/reconnect, browser reconnect, more dashboard auto-start profiles, KOVE 800X Hard, Shouqu 5-inch JPEG, projection shortcuts and Live Activity, and ANT reconnection.
-- Yadea adds Full screen (keep native speed ring / P): CarPlay fills the whole 800×480 frame instead of reserving a 48 px top / 72 px bottom safe area. The dashboard’s own yellow P and speed ring can remain on top.
-- The Yadea display-area page adds a dedicated preset to switch between full screen and the safe-area inset.
-
-## What’s new in 1.0.14
-
-- The Yadea BLE telemetry page now has a Raw BLE Capture section: it records advertisements, service/characteristics, every write and notification, including frames the app cannot parse.
-- Export a TXT protocol-analysis capture. Authentication keys are redacted; other raw frames are preserved so the Yadea BMS, temperature/capacity/cell and control protocols can be completed.
-- Keeps the latest 20,000 frames and can be cleared at any time; existing telemetry CSV is unaffected.
-
-## What’s new in 1.0.9
-
-- **Ninebot auto-start and reconnect:** Once auto-start is enabled, return to the vehicle, connect your iPhone to the dashboard Wi-Fi, and open CarWithin to start CarPlay automatically. Pair the vehicle first if it requires Bluetooth wake-up. Automatic recovery after returning to the vehicle was tested on 4.3-inch and 5-inch dashboards. The 4.3-inch, 5-inch, and 7-inch profiles save paired vehicles separately and select them automatically after pairing.
-- The browser receiver retries unresponsive connections and requests fresh video on reconnect. Repeated background reconnects were tested.
-- **Dashboard auto-start:** Available on supported ZEEHO, CFMOTO, and Ninebot models, plus 4.3-inch Tailing and Shouqu dashboards. Turn it on in Connection Settings or Diagnostics & Experiments. It is off by default.
-- Added a KOVE 800X Hard profile with 592×800 portrait H.264 output. The contributor confirmed projection on a vehicle with the public iOS release.
-- Updated Shouqu recovery and experimental profiles. Vehicle testing is still pending.
-- Improved first-frame recovery and ANT data reconnection. First-frame compatibility passed on a newer iPhone. Older iPhones and ANT hardware still need testing.
-
-## What’s new in 1.0.13
-
-- Fix exiting fullscreen from landscape occasionally leaving the app stuck in the wrong orientation; exiting now restores the orientation from before fullscreen.
-- Yadea BLE telemetry now feeds the battery card: enable Battery & BMS display to show vehicle charge, voltage, current and power; temperature, capacity and cells the bike does not report remain `--`.
-- The Yadea battery card is shown only in telemetry and BMS preview by default and is no longer overlaid on fullscreen CarPlay or the instrument picture; enable it under Output settings → Yadea → Smoothness and convenience if needed.
-- Fix raw current 0 being parsed as -1000 A and -77800 W.
-
-## What’s new in 1.0.12
-
-- Fullscreen mode adds touch lock/unlock: while locked, touches are not forwarded to CarPlay; tap the screen or the lock button to unlock and avoid accidental input while driving.
-- Fullscreen mode adds a landscape/portrait switch. It rotates the fullscreen view; the CarPlay output size stays as negotiated when the session started.
-
-## What’s new in 1.0.11
-
-- Yadea projection now backs off on UDP congestion: when the Wi-Fi send buffer is busy it temporarily drops to 5 FPS and a 56 KiB frame budget, then returns to normal after the link recovers.
-- Starting Yadea projection reconnects the last used vehicle over BLE by default, as a background keep-alive and telemetry channel; turn it off under Output settings → Yadea → Smoothness and convenience.
-- Keeps the 1.0.10 audio-session watchdog and continuous Yadea reconnect.
-
-## What’s new in 1.0.10
-
-- Fix Yadea projection stopping after a few minutes on the lock screen: the background keep-alive now plays a 20 Hz tone at one LSB and checks the audio session every 2 seconds, reactivating it immediately if the session was deactivated.
-- Yadea reconnection no longer gives up after 3 minutes; it keeps retrying with backoff until you stop projection.
-- The keep-alive logs the audio-session state once a minute so diagnostics can distinguish app suspension from dashboard disconnection.
-
-## What’s new in 1.0.9
-
-- **Yadea 5/6/7-inch displays (experimental):** TCP 8888 / UDP 8889 projection with negotiated resolution, reconnect, auto-start, lock-screen recovery and BMS card overlay.
-- **Yadea BLE telemetry:** scan the vehicle, derive the hotspot password, read charge level, speed, voltage, current, temperature, range and odometer, and export CSV.
-- **Yadea screen mirroring:** send AMap/Baidu e-bike navigation to the dashboard with ReplayKit, plus a safe-area preset.
-- **Yadea wallpaper upload:** retained with its own protocol module.
-- Yadea projection, BLE telemetry and ReplayKit mirroring are ported from [`korzhao/CarWithin`](https://github.com/korzhao/CarWithin) branch `main` at `56da6a343cc3617339a135ab5642edbcfdf73a88`.
-
-## What’s new in 1.0.8
-
-- Shouqu 4.3-inch resends static JPEG frames. Experimental 5-inch and 6.2-inch profiles are available. The 6.2-inch profile accepts 1024×512 or 1024×544 as reported by the dashboard. Sustained projection still needs vehicle testing.
-- Reduced frame scheduling delay on Ninebot 4.3-inch, verified on a vehicle.
-- Fixed an early disconnect on dashboards using the ZEEHO AE4i Pro+ preset. Added ZEEHO AE5i Pro, Honda NS150GX (2025), Cyclone RT150E, ten experimental dashboard presets contributed by Leon, and a separate KOVE 450RR Isle of Man II H.264 preset.
-- Renamed the vehicle settings page and updated contributor credits.
-
-## What’s new in 1.0.7
-
-- Fixed the KOVE 625X dashboard handshake. Projection was confirmed on one bike.
-- Ninebot 4.3-inch adds BLE pairing and auto-wake. Video starts after a valid dashboard heartbeat and stops if contact is lost.
-- Set per-output margins in Settings → Display → CarPlay display area.
-- Added experimental dashboard profiles for Honda NS150LA, NS125LA ABS with the 5-inch TFT, and 2025/2026 ZXMOTO 500RR.
-- BMS cards add large-value and draggable layouts and remaining/total capacity. Added read-only Dianling support and Xiaoha battery-level broadcasts.
-- Fixed a case where Picture in Picture could not reopen after being closed.
-
-Contributors reported successful projection on both Honda models. Long-running Ninebot black screens, ZXMOTO variants, and the new BMS devices still require hardware follow-up.
-
-## What’s new in 1.0.6
-
-- Added support for Shouqu 480×208 instrument projection.
-- Added a ZEEHO AE4i Pro+ profile and improved CFMOTO dimension negotiation, connection retries and encoder recovery.
-- Expanded optional BMS cards and access for multiple battery brands. New models still require hardware validation.
-- Added more motorcycle instrument profiles and improved connection diagnostics.
-
-The Shouqu report covers the tested instrument only. Other models, firmware, lock-screen behavior and extended use need separate testing.
-
-## What is new in 1.0.5
-
-- Added output profiles for ZEEHO SE+ 5/5.5-inch, AE2 Pro 5-inch, and CFMOTO 5/6.2-inch dashboards, with a reorganized output menu.
-- Added optional ANT BMS telemetry and battery cards, disabled by default.
-- Added English app and browser-receiver interfaces; some new dashboard messages still fall back to Chinese.
-- Improved saved Wi-Fi passwords, CarLife discovery and AirPlay recovery, and added supporter and contributor views.
-- Added Feedback & Suggestions between Diagnostics and experiments and About.
-
-The maintainer checked existing functionality for regressions. The new ZEEHO, CFMOTO and ANT BMS paths still need corresponding hardware testing by the maintainer; builds and simulated protocol tests do not establish compatibility with every model.
+- For earlier releases, see the [release changelog](CHANGELOG.en.md).
 
 </details>
 
-## Start in 3 steps
-
-```mermaid
-flowchart LR
-    A["1. Sign & install IPA"] --> B["2. Join Wi-Fi & start CarPlay"]
-    B --> C{"3. Choose output target"}
-    C -->|"On iPhone only"| D["Local CarPlay (touch / fullscreen / PiP)"]
-    C -->|"Tablet / PC / Car browser"| E["Browser (HTTP 9888 / HTTPS 9889)"]
-    C -->|"Car head unit"| F["Wireless CarLife / CarLink (Exp.)"]
-    C -->|"2-wheel dashboard"| G["Select vehicle preset & join dash Wi-Fi"]
-```
-
-| Goal | Select under Current Output | Success indicator | Section |
-| --- | --- | --- | --- |
-| Use directly on iPhone | No change needed | Main screen shows CarPlay video | [Quick start](#quick-start) |
-| Cast to tablet, PC, or car browser | Browser | Page displays CarPlay with touch | [Browser playback and audio](#browser-playback-and-audio) |
-| Cast to wireless CarLife head unit | CarLife | Head unit displays CarPlay with touch | [Other output methods](#other-output-methods) |
-| Cast to scooter / motorcycle dash | Matching vehicle preset | Dashboard shows video; card shows active | [Dashboard compatibility](#dashboard-compatibility) |
-
-> Every mode requires the iPhone running CarWithin to **join a Wi-Fi network first** (internet access is not required; dashboards typically provide their own Wi-Fi hotspot).
-
-
-## Quick start
-
-1. **Use CarPlay on the iPhone:** Open CarWithin, save your current Wi-Fi SSID and password under Wi-Fi & Network (enable open-network if passwordless; manage multiple networks under Wi-Fi Presets), and tap **Start CarPlay**. Use touch controls directly or enter fullscreen.
-2. **Receive on another device’s browser:** Under Settings → Current Output, choose **Browser** and enable the local receiver page under Output Settings. Connect both devices to the same Wi-Fi, start CarPlay, and open the HTTP URL shown in the app on the receiving browser.
-3. **Background & lock-screen playback:** Enable **Allow CarPlay While Locked** under iOS **Settings → General → CarPlay → CarWithin**. Picture in Picture starts when leaving the app by default; Apple Shortcuts actions are also available to start or stop sessions.
-4. **Stop sharing when finished:** The local receiver page has no sign-in—any device on the network that reaches its URL can view and control CarPlay. Use a trusted network and stop CarPlay when done.
-
-## Browser playback and audio
-
-| Mode | When to use it | Default port |
-| --- | --- | --- |
-| HTTP | First connection, network troubleshooting, or MSE compatibility playback | `9888` |
-| HTTPS | Lower-latency playback in browsers supporting WebCodecs | `9889` |
-
-- **Set up HTTPS:** Open the HTTP receiver page on the **receiving device** first, tap HTTPS setup, verify the certificate fingerprint against the iPhone log, and install/trust the local root CA (on iOS, enable full trust under Certificate Trust Settings; on Android, install as a CA certificate). For `sslip.io` or `DuckDNS` with imported P12 certificates, see [HTTPS-SETUP.md](HTTPS-SETUP.md).
-- **Audio routing:** **iPhone output** (default) uses the active speaker or paired Bluetooth audio route; **Wi-Fi audio** sends sound to the browser after restarting CarPlay (tap Enable Audio on the page if autoplay is blocked; phone calls and Siri stay on the iPhone).
-- **Display & vehicle button:** **Follow receiving display** matches the first connected browser viewport automatically. If a head unit stretches, stutters, or shows a black screen, switch to a fixed resolution, 30 FPS, and H.264 under Display settings, or adjust per-output margins under **CarPlay display area**. Customize the home-screen vehicle button under **Vehicle name & button**.
-
-## Other output methods
-
-- **Wireless CarLife:** Connect head unit and iPhone to the same Wi-Fi → select `CarLife` in CarWithin (leave IP blank for auto-discovery) → open CarLife on the head unit → start CarPlay. Supports video (H.264 up to 1080p@30) and touch; audio uses Bluetooth.
-- **CarLink (experimental):** Direct output for head units exposing an ICCOA CarLink session on the current Wi-Fi; enter the 6-digit PIN shown on the head unit. See [docs/carlink-direct.md](docs/carlink-direct.md).
-- **AirPlay (experimental):** Choose `AirPlay`, wait for video on the phone, then pick a receiver via the AirPlay icon on the connection card (video is buffered; touch and audio stay on the iPhone).
-- **Multi-brand BMS battery cards (optional):** Off by default and strictly read-only. Enable under Settings → Battery & BMS to query telemetry (values expire after 5 seconds without fresh data) and composite cards into local preview, Ninebot 4.3/5/7-inch, and supported ZEEHO outputs, or show in Live Activities. See [ANT BMS display](docs/ant-bms-display.md) and [multi-brand BMS notes](docs/multibrand-bms.md).
+![CarWithin connection diagram showing playback on iPhone and output to a browser, wireless CarLife, compatible dashboards, or experimental AirPlay.](docs/images/carwithin-connections-en.png)
 
 ## Dashboard compatibility
+
+**[Search by brand and model](https://www.carwithin.top/#compatibility)** · [iOS dashboard setup](docs/dashboards/README.en.md) · [Android compatibility](android/README.en.md)
+
+Presets cover selected Ninebot, TAILG, ZEEHO, KOVE, Honda and CFMOTO models, among others. Check the phone platform, screen size and firmware. **Experimental presets still need vehicle or stability testing.**
+
+<details>
+<summary>Full compatibility table, test results and custom presets</summary>
 
 For step-by-step connection instructions, startup order, and port details per brand, see **[Dashboard Connection Steps & Road-Test Notes](docs/dashboards/README.en.md)**. You can also import external `.cwprofile` presets under Settings → Vehicle Presets (see [vehicle preset specification](docs/vehicle-presets.md) and [`Examples/VehiclePresets`](Examples/VehiclePresets)).
 
@@ -257,21 +89,150 @@ For step-by-step connection instructions, startup order, and port details per br
 | **Zontes / Moto Morini** · Zontes 150D, 368E, 368G, 703RR; Moto Morini X-Cape 1200 | Experimental | Dashboard Wi-Fi (Zontes EasyConn / Morini Yunmo JPEG) (IP: 150D: 192.168.13.1 / Morini: 192.168.4.1 / others: .1) | None (close official casting app) | `v1.0.11+` | Zontes 150D added in 1.0.11; awaiting on-vehicle verification. [Setup guide](docs/dashboards/README.en.md#other-motorcycle-presets) |
 | **Shouqu** · 4.3-inch, 5-inch (H.264 / JPEG), 6.2-inch | Experimental | Dashboard AP Wi-Fi (DIRECT-WJMT_ / SQ_, TCP 10710/10920) (IP: Subnet .1 (enter actual IP if needed)) | None | `v1.0.9+` | 480×208 tested on one unit; 5-inch offers H.264 and JPEG presets, disconnect handling improved in 1.0.11. [Setup notes](docs/dashboards/README.en.md#zxmoto-and-shouqu-dashboards) |
 | **Yadea** · 5/6/7-inch dashboards | Experimental | Dashboard Wi-Fi (TCP 8888 control + UDP 8889 JPEG) (IP: 192.168.7.1 (blank auto-tries .1 on the subnet)) | Some models need one official-app navigation cast, then reconnect the dashboard Wi-Fi | `v1.0.11+` | Supports BLE telemetry, channel lookup, screen mirroring and a safe-area preset; road testing is still incomplete. [Adaptation guide](docs/yadea-adaptation.md#连接操作) |
+| **CFMOTO** · 450MT, 450NK, 675NK, 800NK Advanced | Experimental | MotoPlay dashboard hotspot (IP: Dashboard hotspot) | Exit the official casting app | `v1.1.3+` | Operate on the iPhone; 800NK Advanced reserves space at the top by default. [Adaptation guide](docs/cfmoto-800mtx-adaptation.md) |
+| **Wuyang Honda** · NWF150 smart armrest edition | Experimental | Dashboard Wi-Fi (IP: Dashboard hotspot) | Exit the official casting app | `v1.1.3+` | 600×726 portrait canvas. [Setup guide](docs/dashboards/README.en.md#honda-and-cyclone-scooters) |
+| **GK** · STORR500 | Experimental | Dashboard Wi-Fi (IP: Dashboard hotspot) | Open the dashboard casting page | `v1.1.3+` | 480×624 portrait output. [Setup guide](docs/dashboards/README.en.md#other-motorcycle-presets) |
+| **Voge** · DS625X (2026) | Experimental | Dashboard Wi-Fi (IP: Dashboard hotspot) | Exit the GUGU casting app | `v1.1.3+` | Supports clock synchronization; the dashboard negotiates the output size. [Setup guide](docs/dashboards/README.en.md#other-motorcycle-presets) |
 | **Custom Preset** · Third-party .cwprofile packages | Extensible | Built-in engines or declarative TCP/UDP templates (IP: Defined by preset) | Depends on preset | `v1.1.1+` | Import via file, GitHub URL, or QR code under Settings → Vehicle Presets without rebuilding the app. [Preset spec](docs/vehicle-presets.md) |
 <!-- END VEHICLE_TABLE -->
 
+</details>
+
+## Quick start
+
+**iPhone**
+
+1. Join Wi-Fi. Internet access is optional. For a dashboard, usually join its hotspot.
+2. Save the network under Wi-Fi & Network and tap Start CarPlay.
+3. Use touch controls on the phone or choose a destination under Settings → Current Output and follow its setup guide.
+
+**Android** · [Setup and compatibility](android/README.en.md)
+
+1. Turn on Wi-Fi and put the dashboard in projection mode.
+2. Choose the dashboard type under Current Output, scan and connect to your own display.
+3. Tap Start Local CarLife, follow the provider’s prompts and return to CarWithin to see the picture.
+
+<details>
+<summary>iPhone outputs, full screen, Picture in Picture and lock screen</summary>
+
+| Goal | Select under Current Output | Success indicator | Section |
+| --- | --- | --- | --- |
+| Use directly on iPhone | No change needed | Main screen shows CarPlay video | [Quick start](#quick-start) |
+| Cast to tablet, PC, or car browser | Browser | Page displays CarPlay with touch | [Browser playback and audio](#browser-playback-and-audio) |
+| Cast to wireless CarLife head unit | CarLife | Head unit displays CarPlay with touch | [Other output methods](#other-output-methods) |
+| Cast to scooter / motorcycle dash | Matching vehicle preset | Dashboard shows video; card shows active | [Dashboard compatibility](#dashboard-compatibility) |
+
+1. **Use CarPlay on the iPhone:** Open CarWithin, save your current Wi-Fi SSID and password under Wi-Fi & Network (enable open-network if passwordless; manage multiple networks under Wi-Fi Presets), and tap **Start CarPlay**. Use touch controls directly or enter fullscreen.
+2. **Receive on another device’s browser:** Under Settings → Current Output, choose **Browser** and enable the local receiver page under Output Settings. Connect both devices to the same Wi-Fi, start CarPlay, and open the HTTP URL shown in the app on the receiving browser.
+3. **Background & lock-screen playback:** Enable **Allow CarPlay While Locked** under iOS **Settings → General → CarPlay → CarWithin**. Picture in Picture starts when leaving the app by default; Apple Shortcuts actions are also available to start or stop sessions.
+
+</details>
+
+## In use
+
+**iPhone · CarPlay navigation and media**
+
+<img src="docs/images/carplay-navigation.jpg" width="540" alt="Navigation on the left, trip and media controls on the right">
+
+<details>
+<summary>Android photos · Xiaomi 15 and KOVE 625X</summary>
+
+These privacy-masked photos show an Android 1.1.0 test build with a modified frame rate. [Test setup and limitations (Chinese)](docs/625X-test-report-2026-12.md)
+
+<img src="docs/625X-test-images/phone-carlife-848x480-masked.jpg" height="270" alt="Phone preview"> <img src="docs/625X-test-images/instrument-carlife-masked.jpg" height="270" alt="Dashboard photo">
+
+</details>
+
+## Browser playback and audio
+
+Connect the iPhone and receiver to the same Wi-Fi. Select Browser, enable the LAN receiver and start CarPlay. Open the full HTTP address shown in the app on the receiver to see and control CarPlay.
+
+> **Stop sharing when finished:** The local receiver page has no sign-in—any device on the network that reaches its URL can view and control CarPlay. Use a trusted network and stop CarPlay when done.
+
+<details>
+<summary>Ports, HTTPS certificates, audio and resolution</summary>
+
+| Mode | When to use it | Default port |
+| --- | --- | --- |
+| HTTP | First connection, network troubleshooting, or MSE compatibility playback | `9888` |
+| HTTPS | Lower-latency playback in browsers supporting WebCodecs | `9889` |
+
+- **Set up HTTPS:** Open the HTTP receiver page on the **receiving device** first, tap HTTPS setup, verify the certificate fingerprint against the iPhone log, and install/trust the local root CA (on iOS, enable full trust under Certificate Trust Settings; on Android, install as a CA certificate). For `sslip.io` or `DuckDNS` with imported P12 certificates, see [HTTPS-SETUP.md](HTTPS-SETUP.md).
+- **Audio routing:** **iPhone output** (default) uses the active speaker or paired Bluetooth audio route; **Wi-Fi audio** sends sound to the browser after restarting CarPlay (tap Enable Audio on the page if autoplay is blocked; phone calls and Siri stay on the iPhone).
+- **Display & vehicle button:** **Follow receiving display** matches the first connected browser viewport automatically. If a head unit stretches, stutters, or shows a black screen, switch to a fixed resolution, 30 FPS, and H.264 under Display settings, or adjust per-output margins under **CarPlay display area**. Customize the home-screen vehicle button under **Vehicle name & button**.
+
+</details>
+
+## Other output methods
+
+- **Wireless CarLife:** Connect head unit and iPhone to the same Wi-Fi → select `CarLife` in CarWithin (leave IP blank for auto-discovery) → open CarLife on the head unit → start CarPlay. Supports video (H.264 up to 1080p@30) and touch; audio uses Bluetooth.
+- **Scooter and motorcycle dashboards** Follow the [startup order for your model](docs/dashboards/README.en.md).
+
+<details>
+<summary>Experimental CarLink and AirPlay, optional BMS battery cards</summary>
+
+- **CarLink (experimental):** Direct output for head units exposing an ICCOA CarLink session on the current Wi-Fi; enter the 6-digit PIN shown on the head unit. See [docs/carlink-direct.md](docs/carlink-direct.md).
+- **AirPlay (experimental):** Choose `AirPlay`, wait for video on the phone, then pick a receiver via the AirPlay icon on the connection card (video is buffered; touch and audio stay on the iPhone).
+- **Multi-brand BMS battery cards (optional):** Off by default and strictly read-only. Enable under Settings → Battery & BMS to query telemetry (values expire after 5 seconds without fresh data) and composite cards into local preview, Ninebot 4.3/5/7-inch, and supported ZEEHO outputs, or show in Live Activities. See [ANT BMS display](docs/ant-bms-display.md) and [multi-brand BMS notes](docs/multibrand-bms.md).
+
+</details>
+
 ## Troubleshooting and updates
 
-- **Stuck on Connecting CarPlay:** Check that the iPhone is connected to the saved Wi-Fi with matching credentials, toggle iPhone Wi-Fi off and on, and ensure Local Network permission is enabled under iOS **Settings → Privacy & Security → Local Network → CarWithin**.
-- **Browser page won’t open or shows a black screen:** Confirm CarPlay is running, the local receiver page is enabled, and devices aren’t isolated by public Wi-Fi; test HTTP first. For black screens or stutter, try H.264, a lower fixed resolution, 30 FPS, or another browser.
-- **Video plays without sound in browser:** Select **Wi-Fi audio** under Audio settings, restart CarPlay, tap Enable Audio on the page, and check receiver volume.
-- **Dashboard shows no picture:** Verify the iPhone joined the dashboard’s Wi-Fi, the matching preset is selected, official companion casting apps are closed, and follow the brand’s startup order in [docs/dashboards/README.en.md](docs/dashboards/README.en.md).
-- **`bind …:5012 failed: Address already in use (errno 48)`:** A local port is occupied. Stop CarWithin, quit Ninebot navigation casting and other casting apps, then start CarWithin before opening the companion app.
-- **Updates & bug reports:** Check for updates under **Settings → About → Check for updates** (verifies downloaded IPAs and opens the share sheet for your signing tool; auto-checks every 24h while idle). Submit feedback via the [survey](https://v.wjx.cn/vm/e5IX6eZ.aspx) or [GitHub Issues](https://github.com/xmz28/CarWithin/issues) with device models, OS versions, output settings, and redacted snippets from **Diagnostics & Experiments → Logs**.
+[Troubleshooting (Chinese)](https://www.carwithin.top/#troubleshoot) · [Report an issue](https://github.com/xmz28/CarWithin/issues)
+
+<details>
+<summary>Stuck on Connecting CarPlay</summary>
+
+Check that the iPhone is connected to the saved Wi-Fi with matching credentials, toggle iPhone Wi-Fi off and on, and ensure Local Network permission is enabled under iOS **Settings → Privacy & Security → Local Network → CarWithin**.
+
+</details>
+
+<details>
+<summary>Browser page won’t open or shows a black screen</summary>
+
+Confirm CarPlay is running, the local receiver page is enabled, and devices aren’t isolated by public Wi-Fi; test HTTP first. For black screens or stutter, try H.264, a lower fixed resolution, 30 FPS, or another browser.
+
+</details>
+
+<details>
+<summary>Video plays without sound in browser</summary>
+
+Select **Wi-Fi audio** under Audio settings, restart CarPlay, tap Enable Audio on the page, and check receiver volume.
+
+</details>
+
+<details>
+<summary>Dashboard shows no picture</summary>
+
+Verify the iPhone joined the dashboard’s Wi-Fi, the matching preset is selected, official companion casting apps are closed, and follow the brand’s startup order in [docs/dashboards/README.en.md](docs/dashboards/README.en.md).
+
+</details>
+
+<details>
+<summary>bind …:5012 failed: Address already in use (errno 48)</summary>
+
+A local port is occupied. Stop CarWithin, quit Ninebot navigation casting and other casting apps, then start CarWithin before opening the companion app.
+
+</details>
+
+<details>
+<summary>Updates & bug reports</summary>
+
+Check for updates under **Settings → About → Check for updates** (verifies downloaded IPAs and opens the share sheet for your signing tool; auto-checks every 24h while idle). Submit feedback via the [survey](https://v.wjx.cn/vm/e5IX6eZ.aspx) or [GitHub Issues](https://github.com/xmz28/CarWithin/issues) with device models, OS versions, output settings, and redacted snippets from **Diagnostics & Experiments → Logs**.
+
+</details>
 
 ## How it works, contributors and license
 
+[Build from source](SOURCE-BUILD.md) · [Vehicle presets](docs/vehicle-presets.md) · [Update protocol](UPDATE-PROTOCOL.md)
+
+<details>
+<summary>How CarPlay works on iPhone</summary>
+
 A virtual accessory lets the iPhone connect to its local CarPlay receiver; CarWithin renders iOS-generated audio/video, forwards touch and button input back, and streams fMP4 (MSE) or raw frames (WebCodecs) over WebSocket. For building from source, see [SOURCE-BUILD.md](SOURCE-BUILD.md).
+
+</details>
 
 CarWithin is based on `tds-car-kit` and distributed under **AGPL-3.0-only**; underlying GPL-3.0-or-later code and third-party components retain their respective licenses—see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). CarLife is adapted from [OpenXPlay-Stream](https://github.com/OpenXPlay/OpenXPlay-Stream) (AGPL-3.0-only); protocol work draws on [PlayPort](https://github.com/youcci/playport), [DiPlay](https://github.com/shihabal3amri/DiPlay), and [xcertplay](https://github.com/shilapi/xcertplay), using MIT-licensed [BigInt](https://github.com/attaswift/BigInt). CarWithin is an independent project with no official affiliation with Apple.
 
@@ -304,8 +265,6 @@ CarWithin started as a small side project. Thank you to everyone who shared thei
 | [Open the Alipay link](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [View the full-size WeChat code](docs/support/wechat.png) | [Follow on Douyin](https://v.douyin.com/x64M2NbYj0A/) |
 
 Contributions are entirely optional. Downloads, features, and updates are available to everyone. Starring the project, sharing it, and reporting issues are also ways to help.
-
-[Follow the author on Douyin](https://v.douyin.com/x64M2NbYj0A/)
 
 Copyright © 2026 xmz28
 
