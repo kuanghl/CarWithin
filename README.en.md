@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md) · [Website](https://www.carwithin.top/) · [Download](#download-and-install) · [Check compatibility](#dashboard-compatibility) · [Quick start](#quick-start) · [Report an issue](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.0.22](https://img.shields.io/badge/iOS-v1.0.22-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.0.23](https://img.shields.io/badge/iOS-v1.0.23-3366cc)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
 **CarWithin brings navigation and music to your phone or a compatible dashboard.** Run CarPlay on your iPhone, in a browser or on a wireless CarLife head unit. Android receives CarLife on the same phone and supports touch input and Wi-Fi Direct dashboard streaming.
 
@@ -10,7 +10,7 @@
 
 | Platform | Package | Release notes | Source |
 | --- | --- | --- | --- |
-| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.22/CarWithin-1.0.22-unsigned.ipa) | [1.0.22 (35)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.22) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.22.tar.gz) |
+| iOS / iPadOS 16+ | [IPA](https://github.com/kuanghl/CarWithin/releases/download/v1.0.23/CarWithin-1.0.23-unsigned.ipa) | [1.0.23 (36)](https://github.com/kuanghl/CarWithin/releases/tag/v1.0.23) | [tar.gz](https://github.com/kuanghl/CarWithin/archive/refs/tags/v1.0.23.tar.gz) |
 | Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
 
 **iOS** requires signing. Reuse your bundle ID and compatible signing credentials for upgrades. **Android** builds are published upstream and need a compatible provider such as Xiaomi CarWith or Baidu CarLife+.
@@ -22,10 +22,10 @@
 
 ### iPhone / iPad
 
-- Download `CarWithin-1.0.22-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
+- Download `CarWithin-1.0.23-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
 - Requires iOS/iPadOS 16.0+ on arm64. On-device CarPlay, audio, and background behavior are not fully tested on iOS 16.x. CarWithin uses private iOS interfaces, so compatibility may need re-verification after an OS update.
 - The broadcast extension bundle ID is the main app ID plus `.TDSCarKitBroadcast`; your provisioning profile must cover it (a wildcard profile is fine). The unsigned IPA has no embedded entitlements, so re-signing takes them from your provisioning profile. To read the current Wi-Fi name automatically, enable Access WiFi Information (`com.apple.developer.networking.wifi-info`) on the App ID.
-- Maintainer release: push a `v*` tag (for example `git tag v1.0.23 && git push origin v1.0.23`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
+- Maintainer release: push a `v*` tag (for example `git tag v1.0.24 && git push origin v1.0.24`) to trigger GitHub Actions, create a matching Release, and upload `CarWithin-<version>-unsigned.ipa`.
 
 ### Android
 
@@ -35,13 +35,12 @@
 
 [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
 
-**iOS 1.0.22**
+**iOS 1.0.23**
 
-- Merged upstream CarWithin-main 1.1.2 (65 commits): vehicle preset import with declarative protocols, Debug Mode, and experimental profiles for the Wuyang Honda NWT150 Pro and CFMOTO 450MT / 450NK / 675NK / 800NK Advanced.
-- Fixed NWG150 reconnect loops, Voge 250RR frame backlog and artifacts, and the CFMOTO 800MT-X portrait layout; fixed stale primary data after a YanYang BMS auxiliary read timeout.
-- Added Settings → Vehicle Presets for importing `.cwprofile` files from local storage, GitHub links, or QR codes; the Logs page now has Debug Mode for viewing, exporting, and clearing stored logs.
-- TAILG 7-inch keeps persisted ID 61, CFMOTO 800MT-X and Voge 250RR keep 63/64, and new upstream profiles use 65–69 so saved selections are not overwritten.
-- Kept the local Yadea projection, BLE telemetry, channel lookup, pre-operation hints, and cleanup confirmations.
+- Merged upstream CarWithin-main 1.1.3 (59 commits): experimental profiles for CFMOTO 450MT / 450NK / 675NK / 800NK Advanced, Wuyang Honda NWF150, GK STORR500 and Voge DS625X.
+- Improved Ninebot first-frame/decoder recovery, ZEEHO discovery and memory handling, and reduced browser video copies; fixed the 2025 Benelli 552X canvas and keepalive/frame replies for several dashboards.
+- Local CarPlay on iOS 16 now reports the startup stage that timed out and retries keyframe requests; fixed the Yadea telemetry watchdog not being cancelled after control verification.
+- Existing profile IDs stay unchanged and new upstream profiles use 70–72; Yadea projection, BLE telemetry, mirroring, wallpaper, channel lookup and cleanup confirmations are preserved.
 - For earlier releases, see the [release changelog](CHANGELOG.en.md).
 
 </details>

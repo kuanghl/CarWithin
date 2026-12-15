@@ -4,6 +4,13 @@
 
 For release packages, checksums, and full release assets, see [GitHub Releases](https://github.com/xmz28/CarWithin/releases).
 
+## What’s new in 1.0.23
+
+- Merged upstream CarWithin-main 1.1.3 (59 commits): experimental profiles for CFMOTO 450MT / 450NK / 675NK / 800NK Advanced, Wuyang Honda NWF150, GK STORR500 and Voge DS625X.
+- Improved Ninebot first-frame/decoder recovery, ZEEHO discovery and memory handling, and reduced browser video copies; fixed the 2025 Benelli 552X canvas and keepalive/frame replies for several dashboards.
+- Local CarPlay on iOS 16 reports the startup stage that timed out and retries keyframe requests; fixed the Yadea telemetry watchdog not being cancelled after control verification.
+- Existing profile IDs stay unchanged and new upstream profiles use 70–72; Yadea projection, BLE telemetry, mirroring, wallpaper, channel lookup and cleanup confirmations are preserved.
+
 ## What’s new in 1.0.22
 
 - Merged upstream CarWithin-main 1.1.2 (65 commits): vehicle preset import with declarative protocols, Debug Mode, and experimental profiles for the Wuyang Honda NWT150 Pro and CFMOTO 450MT / 450NK / 675NK / 800NK Advanced.
