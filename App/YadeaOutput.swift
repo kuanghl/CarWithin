@@ -193,7 +193,6 @@ final class YadeaOutput {
         let vertical: Double
         let autoReconnect: Bool
         let profile: YadeaInstrumentProfile
-        let displayArea: YadeaDisplayArea
         let keyMap: YadeaKeyMap
         let onKey: ((YadeaKeyAction) -> Void)?
         let onConnectionLost: (() -> Void)?

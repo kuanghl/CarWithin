@@ -93,6 +93,18 @@ jobs:
             ONLY_ACTIVE_ARCH=NO \
             build | tee build/xcodebuild.log
 
+      - name: Report compiler errors
+        if: failure()
+        run: |
+          set +e
+          if [ -f build/xcodebuild.log ]; then
+            grep -n "error:" build/xcodebuild.log | head -40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            grep -n -B2 -A2 "error:" build/xcodebuild.log | head -120
+          fi
+        continue-on-error: true
+
       - name: Package IPA
         run: |
           set -euo pipefail
