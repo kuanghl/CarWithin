@@ -1,4 +1,4 @@
-# 雅迪 5/6/7 寸仪表 iOS 适配说明（实验）
+# 雅迪 4.3/5/6/7 寸仪表 iOS 适配说明（实验）
 
 ## 协议与参考来源
 
@@ -7,12 +7,23 @@
 - iOS 侧新增文件：
   - `App/YadeaProtocol.swift`：TCP/UDP 帧编解码（`YD<` / `YDL` 头、`KJ` 尾、SUM8、Modbus CRC-16）、`0x20` 分辨率/帧率协商解析、1434 字节 UDP 分片与 `YD…ICM` 热点凭据推算；另有目标帧率（自动/6/8/10/15/20）与画质档位（目标 34/48/80/80 KiB+分片间隔，高画质使用更高 JPEG 质量阶梯）预设。
   - `App/YadeaConnection.swift`：TCP 8888 控制会话（`SO_KEEPALIVE` 断电检测、1 Hz `0x1F` 心跳、`0x10` 启动、`0x11` NAV_END、`0x13` 优雅停止、`0xF1` NRC 检测、非阻塞健康轮询与前景探测）与 UDP 8889 图像发送（按画质档位分片节流）。
-  - `App/YadeaOutput.swift`：解码与 JPEG 编码/发送解耦，复用 `TailingH264Decoder` 与 `InstrumentVideoCanvas`（铺满裁切、缩放/上下位移、1:1 点对点无缩放快路径、自适应 JPEG 质量、锁屏瞬间恢复、动态 IP 自动重连与 BMS 卡片叠加），将 CarPlay H.264 压缩为档位体积内的 JPEG 投屏到雅迪仪表。
+  - `App/YadeaOutput.swift`：解码与 JPEG 编码/发送解耦，复用 `TailingH264Decoder` 与 `InstrumentVideoCanvas`（铺满裁切、缩放/上下位移、1:1 点对点无缩放快路径、自适应 JPEG 质量、锁屏瞬间恢复、动态 IP 自动重连与 BMS 卡片叠加），将 CarPlay H.264 压缩为档位体积内的 JPEG 投屏到雅迪仪表；并支持表盘帧覆盖、动态校准测试图、显示区域裁剪与仪表按键上行帧识别。
+  - `App/Dashboard.swift`、`AeroNavDashboardRenderer.swift`、`TrackDashboardRenderer.swift`、`NavFirstConfig.swift`、`NavFirstSensors.swift`、`AmapRideNavigation.swift`、`YadaCommunityThemes.swift`、`YadaKeyMap.swift`、`DashboardAnimationPreviewController.swift`：移植自 `BanananaKK/YadaFlow` iOS 1.0.3 的 M Power / 领航 / F1 骑行表盘、高德骑行导航、地图快照与运动传感器辅助、社区主题与仪表按键映射。
+
+## 骑行表盘与导航（YadaFlow 移植）
+
+- 在首页雅迪卡片点「骑行表盘」：CarPlay 投屏中可叠加表盘（返回键/主页键切回 CarPlay），未启动 CarPlay 时也可单独投送表盘到雅迪仪表。
+- 表盘主题：M Power（运动/组件化）、领航（路线/转向/地图）、F1（竞速/加速成绩）；支持跟随系统/亮白/暗黑配色与社区主题 JSON 导入。
+- 高德骑行导航：在表盘内进入导航，首次填写高德 **Web 服务 Key**（保存在本机钥匙串）；搜索和规划路线时会把相关位置/目的地发送给高德。也可用 Apple 地图快照底图。
+- 仪表型号：4.3 寸 480×272、5 寸 800×384、6 寸 960×384、7 寸星舰 1024×448；支持显示区域裁剪与动态校准测试图。
+- 仪表按键（可选）：在「输出设置 → 雅迪 → 仪表按键」按日志中的十六进制上行帧配置。
+- 新增权限用途：定位（车速/里程/导航，表盘激活时可后台更新）、运动传感器（领航/F1 加速度）、媒体资料库（音乐小组件）、后台定位模式。
 
 ## 推荐仪表固件版本与连接方式
 
 | 仪表尺寸 | iOS 连接方式 | 参考最低仪表固件版本 |
 | --- | --- | --- |
+| 4.3 寸（测试档） | 加入仪表 AP 热点（`YD…ICM`），独立表盘优先 | 待实车确认 |
 | 5 寸 | 加入仪表 AP 热点（`YD…ICM`） | 1.44 |
 | 6 寸 | 加入仪表 AP 热点（`YD…ICM`） | 1.28 |
 | 7 寸 | 加入仪表 AP 热点或填入仪表局域网 IP | 1.94 |
