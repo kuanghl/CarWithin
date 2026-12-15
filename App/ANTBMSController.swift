@@ -38,6 +38,7 @@ final class ANTBMSController: NSObject {
     private var bmsSessionFamily: BMSFamily?
     private var bmsStructureKey = ""
     private let bmsClient = ANTBMSClient()
+    var freshReading: ANTBMSReading? { bmsClient.isConfirmingSelection ? nil : bmsClient.freshReading }
     private let bmsOverlay = BMSOverlayPresenter()
     private let bmsEnabledSwitch = UISwitch()
     private let bmsOverlaySwitch = UISwitch()

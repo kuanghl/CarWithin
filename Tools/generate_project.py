@@ -53,7 +53,7 @@ for language in ['en', 'zh-Hans']:
 privacy_group = add('privacy-localizations', f'isa = PBXVariantGroup; children = ({",".join(privacy_children)},); name = InfoPlist.strings; sourceTree = "<group>";')
 refs.append(privacy_group)
 resource_builds.append(add('privacy-build', f'isa = PBXBuildFile; fileRef = {privacy_group};'))
-for license_path in ['App/KCP-LICENSE.txt', 'App/ANTBMS-LICENSE.txt', 'App/YANYANG-BMS-LICENSE.txt', 'App/MOTO-HUB-LICENSE.txt', 'App/maibms-MIT.txt', 'App/DL-BMS-LICENSE.txt', 'LICENSES/KoveMirror-MIT.txt']:
+for license_path in ['App/KCP-LICENSE.txt', 'App/ANTBMS-LICENSE.txt', 'App/YANYANG-BMS-LICENSE.txt', 'App/MOTO-HUB-LICENSE.txt', 'App/maibms-MIT.txt', 'App/DL-BMS-LICENSE.txt', 'LICENSES/KoveMirror-MIT.txt', 'App/Orbitron-OFL.txt', 'App/Saira-OFL.txt', 'App/chakrapetch-OFL.txt', 'App/michroma-OFL.txt', 'App/zcoolqingkehuangyou-OFL.txt']:
     license_ref = add('ref:'+license_path, f'isa = PBXFileReference; lastKnownFileType = text; path = {q(license_path)}; sourceTree = "<group>";')
     refs.append(license_ref)
     resource_builds.append(add('build:'+license_path, f'isa = PBXBuildFile; fileRef = {license_ref};'))
@@ -61,6 +61,17 @@ receiver_path = 'App/Localization/Receiver.en.html'
 receiver_ref = add('ref:'+receiver_path, f'isa = PBXFileReference; lastKnownFileType = text.html; path = {q(receiver_path)}; sourceTree = "<group>";')
 refs.append(receiver_ref)
 resource_builds.append(add('build:'+receiver_path, f'isa = PBXBuildFile; fileRef = {receiver_ref};'))
+# Bundle custom dashboard fonts.
+for path in sorted(root.glob('App/Fonts/*.ttf')):
+    relative = path.relative_to(root).as_posix()
+    ref = add('ref:'+relative, f'isa = PBXFileReference; lastKnownFileType = file; path = {q(relative)}; sourceTree = "<group>";')
+    refs.append(ref)
+    resource_builds.append(add('build:'+relative, f'isa = PBXBuildFile; fileRef = {ref};'))
+# Home dashboard preview folder (webp files loaded with inDirectory:).
+if (root / 'App/HomeDashboards').is_dir():
+    folder_ref = add('ref:App/HomeDashboards', 'isa = PBXFileReference; lastKnownFileType = folder; path = "App/HomeDashboards"; sourceTree = "<group>";')
+    refs.append(folder_ref)
+    resource_builds.append(add('build:App/HomeDashboards', f'isa = PBXBuildFile; fileRef = {folder_ref};'))
 # Shared supporter snapshot and offline payment codes.
 for path in sorted(root.glob('App/Support/*')):
     relative = str(path.relative_to(root))

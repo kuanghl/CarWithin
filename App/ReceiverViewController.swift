@@ -19,6 +19,28 @@ import UniformTypeIdentifiers
 import Security
 
 final class ReceiverViewController: UIViewController, CLLocationManagerDelegate {
+    enum RideInk {
+        static func rgb(_ value: Int) -> UIColor {
+            UIColor(red: CGFloat((value >> 16) & 255) / 255,
+                    green: CGFloat((value >> 8) & 255) / 255,
+                    blue: CGFloat(value & 255) / 255, alpha: 1)
+        }
+        static func pair(_ light: Int, _ dark: Int) -> UIColor {
+            let day = rgb(light), night = rgb(dark)
+            return UIColor { $0.userInterfaceStyle == .dark ? night : day }
+        }
+        static let background = pair(0xf1f4f8, 0x0a0e15)
+        static let panel = pair(0xffffff, 0x151d29)
+        static let edge = pair(0xdfe6ee, 0x273444)
+        static let ink = pair(0x101a2c, 0xf1f6fc)
+        static let note = pair(0x596980, 0xa2b1c4)
+        static let accent = pair(0x116bd4, 0x56caff)
+        static let selected = pair(0xe7f4ff, 0x14384d)
+        static let unselected = pair(0xf4f7fa, 0x101722)
+        static let screen = rgb(0x0b1017)
+        static let green = pair(0x18815c, 0x75deb5)
+        static let greenFill = pair(0xdeefe9, 0x16372f)
+    }
     private let receiver = NativeReceiver()
     private let antBMS = ANTBMSController()
     private let bluetooth = BLEBootstrap()
@@ -336,7 +358,29 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let yadeaCard = UIStackView()
     private let yadeaCardStatus = UILabel()
     private let yadeaRetryButton = UIButton(type: .system)
+    private let yadeaDashboardButton = UIButton(type: .system)
     private let yadeaTelemetryButton = UIButton(type: .system)
+    private let yadeaProfileControl = UISegmentedControl(items: YadeaInstrumentProfile.settingsOrder.map(\.title))
+    private let yadeaCalibrationSwitch = UISwitch()
+    private let yadeaDashboardStyleControl = ChoiceMenu(items: DashboardStyle.selectableCases.map(\.shortTitle))
+    private let yadeaDashboardThemeControl = ChoiceMenu(items: DashboardThemeMode.allCases.map(\.title))
+    private var yadeaKeyFields: [YadeaKeyAction: UITextField] = [:]
+    private var activeYadeaProfile: YadeaInstrumentProfile?
+    private weak var rideDashboard: DashboardViewController?
+    private var standaloneDashboardRunning = false
+    private var selectedYadeaProfile: YadeaInstrumentProfile {
+        let profiles = YadeaInstrumentProfile.settingsOrder
+        let index = yadeaProfileControl.selectedSegmentIndex
+        return profiles.indices.contains(index) ? profiles[index] : .fiveInch
+    }
+    private var yadeaKeyMapValues: [String: String] {
+        var values: [String: String] = [:]
+        for (action, field) in yadeaKeyFields {
+            let text = field.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty { values[action.rawValue] = text }
+        }
+        return values
+    }
     private let yadeaAddressField = UITextField()
     private let yadeaControlPortField = UITextField()
     private let yadeaVideoPortField = UITextField()
@@ -1158,6 +1202,14 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }, for: .touchUpInside)
         yadeaRetryButton.isHidden = true
         yadeaCard.addArrangedSubview(yadeaRetryButton)
+        yadeaDashboardButton.configuration = .tinted()
+        yadeaDashboardButton.configuration?.baseForegroundColor = .systemIndigo
+        yadeaDashboardButton.configuration?.baseBackgroundColor = .systemIndigo
+        yadeaDashboardButton.configuration?.image = UIImage(systemName: "speedometer")
+        yadeaDashboardButton.configuration?.imagePadding = 6
+        yadeaDashboardButton.configuration?.title = CWL("骑行表盘（M Power / 领航 / F1）")
+        yadeaDashboardButton.addAction(UIAction { [weak self] _ in self?.yadeaDashboardButtonTapped() }, for: .touchUpInside)
+        yadeaCard.addArrangedSubview(yadeaDashboardButton)
         yadeaTelemetryButton.configuration = .tinted()
         yadeaTelemetryButton.configuration?.baseForegroundColor = .systemTeal
         yadeaTelemetryButton.configuration?.baseBackgroundColor = .systemTeal
@@ -1427,7 +1479,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.updateTailingStatus(message)
         }
         receiver.onYadeaState = { [weak self] message in
-            guard let self, self.running, self.outputMode == .yadea else { return }
+            guard let self, self.running || self.standaloneDashboardRunning, self.outputMode == .yadea else { return }
             self.updateYadeaStatus(message)
         }
         receiver.onYadeaDisplay = { [weak self] display in
@@ -1435,6 +1487,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.yadeaOutputConnected = true
             self.yadeaConnectionHintWork?.cancel()
             self.yadeaConnectionHintWork = nil
+            if let negotiated = YadeaInstrumentProfile.negotiated(width: display.width, height: display.height) {
+                self.activeYadeaProfile = negotiated
+                self.rideDashboard?.setInstrumentProfile(negotiated)
+            }
             guard display.negotiated else { return }
             let defaults = UserDefaults.standard
             let oldW = defaults.integer(forKey: "yadeaNegotiatedWidth")
@@ -1449,6 +1505,14 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                 self.reloadVisibleSettings()
             }
         }
+        receiver.onYadeaConnectionLost = { [weak self] in
+            guard let self, self.outputMode == .yadea else { return }
+            self.log(CWL("雅迪连接已断开"))
+        }
+        receiver.onYadeaDashboardExit = { [weak self] in self?.closeRideDashboard() }
+        receiver.onYadeaDashboardToggleTheme = { [weak self] in self?.rideDashboard?.toggleLightDark(showHUD: true) }
+        receiver.onYadeaDashboardCycleStyle = { [weak self] step in self?.rideDashboard?.cycleStyle(step: step) }
+        receiver.onYadeaDashboardToggleSwitcher = { [weak self] in self?.rideDashboard?.toggleSwitcherHUD() }
         receiver.onZxMotoState = { [weak self] message in
             guard let self, self.running, self.outputMode.isZXMoto else { return }
             self.updateZxMotoStatus(message)
@@ -2197,6 +2261,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             config.yadeaScalePercent = Double(yadeaScaleSlider.value) * 100
             config.yadeaVerticalPercent = Double(yadeaVerticalSlider.value) * 100
             config.yadeaAutoReconnect = yadeaAutoReconnectSwitch.isOn
+            config.yadeaInstrumentProfile = selectedYadeaProfile
+            config.yadeaDisplayArea = YadeaDisplayArea.saved(for: selectedYadeaProfile)
+            config.yadeaKeyMap = yadeaKeyMapValues
             config.yadeaControlPort = UInt16((yadeaControlPortField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             config.yadeaVideoPort = UInt16((yadeaVideoPortField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         }
@@ -3119,8 +3186,17 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
     }
 
+    private func hideRideDashboardOnStop() {
+        receiver.displayYadeaDashboard(nil)
+        if let dashboard = rideDashboard {
+            dashboard.dismiss(animated: false)
+        }
+        rideDashboard = nil
+        standaloneDashboardRunning = false
+    }
     private func stop(keepVehicleNavigation: Bool = false, preservingBackgroundAudio: Bool = false,
                       preservingProjectionActivity: Bool = false, allowInstrumentAutoRestart: Bool = false) {
+        hideRideDashboardOnStop()
         if !preservingProjectionActivity { endProjectionActivity() }
         handlebarBluetooth.stop()
         if !keepVehicleNavigation { stopVehicleProjection() }
@@ -3301,6 +3377,38 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         defaults.set(Double(yadeaVerticalSlider.value) * 100, forKey: "yadeaVerticalPercent")
         yadeaScaleValue.text = String(format: "%.0f%%", Double(yadeaScaleSlider.value) * 100)
         yadeaVerticalValue.text = String(format: "%+.0f%%", Double(yadeaVerticalSlider.value) * 100)
+        if running, outputMode == .yadea {
+            receiver.updateYadeaFraming(scalePercent: Int((Double(yadeaScaleSlider.value) * 100).rounded()),
+                                        verticalPercent: Int((Double(yadeaVerticalSlider.value) * 250).rounded()))
+        }
+    }
+    @objc private func yadeaProfileChanged() {
+        UserDefaults.standard.set(selectedYadeaProfile.rawValue, forKey: YadeaInstrumentProfile.storageKey)
+        activeYadeaProfile = nil
+        reloadVisibleSettings()
+    }
+    @objc private func yadeaCalibrationChanged() {
+        guard running, outputMode == .yadea else { return }
+        receiver.setYadeaCalibrationEnabled(yadeaCalibrationSwitch.isOn)
+    }
+    @objc private func yadeaDashboardStyleChanged() {
+        let style = DashboardStyle.fromSegmentIndex(yadeaDashboardStyleControl.selectedSegmentIndex)
+        if yadeaDashboardStyleControl.selectedSegmentIndex != style.segmentIndex {
+            yadeaDashboardStyleControl.selectedSegmentIndex = style.segmentIndex
+        }
+        style.save()
+        rideDashboard?.setStyle(style, persist: false, showHUD: false)
+    }
+    @objc private func yadeaDashboardThemeChanged() {
+        let mode = DashboardThemeMode(rawValue: yadeaDashboardThemeControl.selectedSegmentIndex) ?? .auto
+        mode.save()
+        rideDashboard?.setThemeMode(mode, persist: false, showHUD: false)
+    }
+    @objc private func yadeaKeyMapChanged() {
+        let defaults = UserDefaults.standard
+        for (action, field) in yadeaKeyFields {
+            defaults.set(field.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "", forKey: action.storageKey)
+        }
     }
     @objc private func yadeaBMSCardOverlayChanged() {
         UserDefaults.standard.set(yadeaBMSCardOverlaySwitch.isOn, forKey: "yadeaBMSCardOverlay")
@@ -4006,6 +4114,28 @@ extension ReceiverViewController {
         yadeaQualityControl.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
         yadeaAutoReconnectSwitch.isOn = defaults.object(forKey: "yadeaAutoReconnect") as? Bool ?? true
         yadeaAutoReconnectSwitch.addTarget(self, action: #selector(yadeaTuningChanged), for: .valueChanged)
+        let savedProfile = YadeaInstrumentProfile(rawValue: defaults.integer(forKey: YadeaInstrumentProfile.storageKey)) ?? .fiveInch
+        yadeaProfileControl.selectedSegmentIndex = YadeaInstrumentProfile.settingsOrder.firstIndex(of: savedProfile) ?? 1
+        yadeaProfileControl.accessibilityLabel = CWL("仪表型号与尺寸")
+        yadeaProfileControl.addTarget(self, action: #selector(yadeaProfileChanged), for: .valueChanged)
+        yadeaCalibrationSwitch.isOn = false
+        yadeaCalibrationSwitch.isEnabled = false
+        yadeaCalibrationSwitch.addTarget(self, action: #selector(yadeaCalibrationChanged), for: .valueChanged)
+        yadeaDashboardStyleControl.selectedSegmentIndex = DashboardStyle.saved.segmentIndex
+        yadeaDashboardStyleControl.addTarget(self, action: #selector(yadeaDashboardStyleChanged), for: .valueChanged)
+        yadeaDashboardThemeControl.selectedSegmentIndex = DashboardThemeMode.saved.rawValue
+        yadeaDashboardThemeControl.addTarget(self, action: #selector(yadeaDashboardThemeChanged), for: .valueChanged)
+        for action in YadeaKeyAction.allCases {
+            let field = UITextField()
+            field.placeholder = CWL("如 1A 01")
+            field.autocapitalizationType = .allCharacters
+            field.autocorrectionType = .no
+            field.spellCheckingType = .no
+            field.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+            field.text = defaults.string(forKey: action.storageKey) ?? ""
+            field.addTarget(self, action: #selector(yadeaKeyMapChanged), for: .editingDidEnd)
+            yadeaKeyFields[action] = field
+        }
         yadeaScaleSlider.minimumValue = 0.7
         yadeaScaleSlider.maximumValue = 1.4
         yadeaScaleSlider.value = Float((defaults.object(forKey: "yadeaScalePercent") as? Double ?? 100) / 100)
@@ -5899,10 +6029,157 @@ extension ReceiverViewController {
         ]
     }
 
+    var communityUsesDarkAppearance: Bool { traitCollection.userInterfaceStyle == .dark }
+    var communitySizeIndex: Int {
+        YadeaInstrumentProfile.settingsOrder.firstIndex(of: selectedYadeaProfile) ?? 1
+    }
+    func applyCommunityDashboard(_ style: DashboardStyle) {
+        guard DashboardStyle.selectableCases.contains(style) else { return }
+        yadeaDashboardStyleControl.selectedSegmentIndex = style.segmentIndex
+        yadeaDashboardStyleChanged()
+    }
+
+    private var supportsCarPlayDashboard: Bool {
+        modeControl.selectedSegmentIndex == 1 && outputMode == .yadea
+    }
+
+    @objc private func yadeaDashboardButtonTapped() {
+        if running { openRideDashboard() } else { startStandaloneRideDashboard() }
+    }
+
+    private func openRideDashboard() {
+        guard running, supportsCarPlayDashboard, rideDashboard == nil, presentedViewController == nil else { return }
+        if yadeaCalibrationSwitch.isOn {
+            yadeaCalibrationSwitch.isOn = false
+            receiver.setYadeaCalibrationEnabled(false)
+        }
+        let dashboard = makeRideDashboard(onFrame: { [weak self] image, nativeLayout, deadline in
+            self?.receiver.displayYadeaDashboard(image, nativeLayout: nativeLayout, validUntil: deadline)
+        })
+        rideDashboard = dashboard
+        dashboard.modalPresentationStyle = .fullScreen
+        dashboard.updateStatus(CWL("车把左右切主题 · 上下切亮暗 · 确认呼出/收起选单 · 点按预览或返回键回 CarPlay"))
+        present(dashboard, animated: true)
+    }
+
+    private func makeRideDashboard(onFrame: @escaping (CGImage, Bool, Date) -> Void) -> DashboardViewController {
+        let style = DashboardStyle.fromSegmentIndex(yadeaDashboardStyleControl.selectedSegmentIndex)
+        let mode = DashboardThemeMode(rawValue: yadeaDashboardThemeControl.selectedSegmentIndex) ?? .saved
+        return DashboardViewController(
+            frameRate: 10,
+            instrumentProfile: activeYadeaProfile ?? selectedYadeaProfile,
+            style: style,
+            themeMode: mode,
+            systemIsLight: { [weak self] in (self?.traitCollection.userInterfaceStyle ?? .dark) != .dark },
+            onThemeChanged: { [weak self] mode in
+                self?.yadeaDashboardThemeControl.selectedSegmentIndex = mode.rawValue
+            },
+            onStyleChanged: { [weak self] style in
+                self?.yadeaDashboardStyleControl.selectedSegmentIndex = style.segmentIndex
+            },
+            bmsReading: { [weak self] in self?.antBMS.freshReading },
+            onFrame: onFrame,
+            onStop: { [weak self] in self?.closeRideDashboard() }
+        )
+    }
+
+    private func startStandaloneRideDashboard() {
+        guard rideDashboard == nil, presentedViewController == nil, outputMode == .yadea,
+              !running, !waitingForNetwork else { return }
+        let target = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let local = ReceiverConfiguration.wifiIPv4Address(),
+              !target.isEmpty || PxcConnection.gateway(for: local) != nil else {
+            alert(CWL("连接异常"), CWL("请先加入仪表热点，并检查输出设置中的仪表 IP。"))
+            return
+        }
+        let profile = selectedYadeaProfile
+        standaloneDashboardRunning = true
+        receiver.startYadeaDashboardOnly(
+            localAddress: local, targetAddress: target,
+            keyMap: YadeaKeyMap(raw: yadeaKeyMapValues), profile: profile,
+            displayArea: .saved(for: profile),
+            scalePercent: Int((Double(yadeaScaleSlider.value) * 100).rounded()),
+            verticalPercent: Int((Double(yadeaVerticalSlider.value) * 250).rounded()))
+        let dashboard = makeRideDashboard(onFrame: { [weak self] image, nativeLayout, deadline in
+            self?.receiver.displayYadeaDashboard(image, nativeLayout: nativeLayout, validUntil: deadline)
+        })
+        rideDashboard = dashboard
+        dashboard.modalPresentationStyle = .fullScreen
+        dashboard.updateStatus(CWL("骑行表盘运行中 · 点按预览或返回退出"))
+        present(dashboard, animated: true)
+    }
+
+    private func closeRideDashboard() {
+        guard let dashboard = rideDashboard else { return }
+        receiver.displayYadeaDashboard(nil)
+        if standaloneDashboardRunning {
+            standaloneDashboardRunning = false
+            activeYadeaProfile = nil
+            receiver.stop()
+        }
+        dashboard.dismiss(animated: UIApplication.shared.applicationState == .active)
+        rideDashboard = nil
+    }
+
+    private func yadeaDisplayAreaPage() -> SettingsPageController {
+        page(CWL("显示区域裁剪")) { [unowned self] in
+            let profile = selectedYadeaProfile
+            let editor = YadeaDisplayAreaEditor(profile: profile, area: .saved(for: profile))
+            editor.onPreview = { [weak self] area in
+                guard let self, self.running, self.outputMode == .yadea, self.yadeaCalibrationSwitch.isOn else { return }
+                self.receiver.setYadeaDisplayArea(area)
+            }
+            let controls = (0..<4).map { self.yadeaSliderRow(editor.labels[$0], slider: editor.sliders[$0], value: editor.values[$0]) }
+            return [
+                SettingsSection(CWL("有效显示区域"), footer: CWL("单位为像素。打开动态校准测试图时，拖动可在仪表上预览。"), [.view(editor.preview)] + controls),
+                SettingsSection(footer: CWL("各尺寸单独保存。直接返回会取消尚未应用的更改。"), [
+                    .action(CWL("恢复默认"), icon: ("arrow.counterclockwise", .systemGray)) { [unowned self] in
+                        editor.restoreDefault()
+                    },
+                    .action(CWL("应用"), icon: ("checkmark.circle.fill", .systemGreen)) { [unowned self] in
+                        editor.area.save(for: profile)
+                        if self.running, self.outputMode == .yadea { self.receiver.setYadeaDisplayArea(editor.area) }
+                        self.yadeaCalibrationSwitch.isOn = false
+                        self.receiver.setYadeaCalibrationEnabled(false)
+                        self.settingsNavigation?.popViewController(animated: true)
+                    }
+                ])
+            ]
+        }
+    }
+
+    private func yadeaSliderRow(_ title: String, slider: UISlider, value: UILabel) -> SettingsRow {
+        let label = UILabel()
+        label.text = title
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        value.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        value.textColor = .secondaryLabel
+        value.textAlignment = .right
+        value.widthAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
+        let stack = UIStackView(arrangedSubviews: [label, slider, value])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 8
+        return .view(stack)
+    }
+
+    private func yadeaKeyMapPage() -> SettingsPageController {
+        page(CWL("仪表按键")) { [unowned self] in
+            let rows = YadeaKeyAction.allCases.compactMap { action -> SettingsRow? in
+                guard let field = self.yadeaKeyFields[action] else { return nil }
+                return .field(action.title, field, placeholder: CWL("如 1A 01"))
+            }
+            return [SettingsSection(footer: CWL("不填则不响应仪表按键。十六进制格式，可写 1A 01 00、0x1a,0x01 或 1a0100。"), rows)]
+        }
+    }
+
     private func yadeaOutputSections() -> [SettingsSection] {
         yadeaFullScreenSwitch.isOn = DisplayViewArea.load(output: HeadUnitOutput.yadea.rawValue).isFull
         yadeaFullScreenSwitch.isEnabled = !running
         yadeaAnalysisSwitch.isOn = UserDefaults.standard.bool(forKey: "yadeaAnalysisEnabled")
+        yadeaCalibrationSwitch.isEnabled = running && outputMode == .yadea
+        if !(running && outputMode == .yadea) { yadeaCalibrationSwitch.isOn = false }
         var rows: [SettingsRow] = [
             .field(CWL("仪表 IP 地址"), yadeaAddressField, placeholder: YadeaProtocol.defaultAddress),
             .field(CWL("控制 TCP 端口"), yadeaControlPortField, placeholder: String(YadeaProtocol.controlPort)),
@@ -5921,6 +6198,20 @@ extension ReceiverViewController {
             })
         }
         return [
+            SettingsSection(CWL("仪表型号与尺寸"), footer: CWL("4.3 寸 480×272 · 5 寸 800×384 · 6 寸 960×384 · 7 寸星舰 1024×448。4.3／6／7 寸为测试档，连接后优先使用仪表回报尺寸。"), [
+                .view(yadeaProfileControl),
+                .page(CWL("显示区域裁剪"), icon: ("crop", .systemBlue), detail: { [unowned self] in
+                    let area = YadeaDisplayArea.saved(for: self.selectedYadeaProfile)
+                    return area == .init() || area == self.selectedYadeaProfile.defaultDisplayArea ? CWL("默认") : CWL("已自定义")
+                }) { [unowned self] in self.yadeaDisplayAreaPage() },
+                .control(CWL("动态校准测试图"), icon: ("scope", .systemBlue), yadeaCalibrationSwitch),
+                .page(CWL("仪表按键（可选）"), icon: ("keyboard", .systemBlue)) { [unowned self] in self.yadeaKeyMapPage() }
+            ]),
+            SettingsSection(CWL("骑行表盘"), footer: CWL("M Power、领航、F1 主题可独立投送到雅迪仪表；高德骑行导航需要自行申请 Web 服务 Key 并保存在本机钥匙串。"), [
+                .control(CWL("表盘主题"), icon: ("rectangle.on.rectangle", .systemIndigo), yadeaDashboardStyleControl),
+                .control(CWL("表盘配色"), icon: ("circle.lefthalf.filled", .systemBlue), yadeaDashboardThemeControl),
+                .action(CWL("社区主题与预览"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in self.showCommunityThemes() }
+            ]),
             SettingsSection(CWL("雅迪 5/6/7 寸"), footer: CWL("参考最低仪表固件：5 寸 ≥ 1.44、6 寸 ≥ 1.28、7 寸 ≥ 1.94。iOS 不支持 Wi-Fi Direct，请在系统「设置 → 无线局域网」手动加入仪表 AP 热点（YD…ICM），并在「Wi-Fi 与网络」保存同一热点名称与密码后启动 CarPlay。IP 留空时自动尝试同网段 .1（默认 192.168.7.1）。"), rows),
             SettingsSection(CWL("连接前置操作（部分车型）"), footer: CWL("不是所有雅迪车型都需要。若启动后长时间没有画面，可按下面步骤重试。"), [
                 .guide(CWL("先用官方 App 导航投屏"), icon: ("app", .systemBlue),

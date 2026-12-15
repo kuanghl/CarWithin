@@ -1,5 +1,87 @@
 import UIKit
 
+
+@MainActor
+final class YadeaDisplayAreaEditor {
+    let labels = ["左", "右", "上", "下"]
+    let sliders = (0..<4).map { _ in UISlider() }
+    let values = (0..<4).map { _ in UILabel() }
+    private let diagram: YadeaDisplayAreaDiagram
+    private let profile: YadeaInstrumentProfile
+    private(set) var area: YadeaDisplayArea
+    var preview: UIView { diagram }
+    var onPreview: ((YadeaDisplayArea) -> Void)?
+
+    init(profile: YadeaInstrumentProfile, area: YadeaDisplayArea) {
+        self.profile = profile
+        self.area = area
+        diagram = YadeaDisplayAreaDiagram(profile: profile)
+        for (index, slider) in sliders.enumerated() {
+            slider.accessibilityLabel = "\(labels[index])边裁剪"
+            slider.addAction(UIAction { [weak self, weak slider] _ in
+                guard let self, let slider else { return }
+                var margins = self.area.margins
+                margins[index] = Int(slider.value.rounded())
+                self.update(.init(left: margins[0], right: margins[1], top: margins[2], bottom: margins[3]))
+            }, for: .valueChanged)
+        }
+        refresh()
+    }
+
+    func restoreDefault() { update(profile.defaultDisplayArea) }
+
+    private func update(_ updated: YadeaDisplayArea) {
+        let bounded = updated.bounded(for: profile)
+        guard bounded != area else { return }
+        area = bounded
+        refresh()
+        onPreview?(area)
+    }
+
+    private func refresh() {
+        let margins = area.margins
+        for index in margins.indices {
+            let dimension = index < 2 ? profile.width : profile.height
+            sliders[index].maximumValue = Float(dimension - margins[index ^ 1] - YadeaDisplayArea.minimumContent)
+            sliders[index].setValue(Float(margins[index]), animated: false)
+            values[index].text = "\(margins[index]) px"
+            sliders[index].accessibilityValue = values[index].text
+        }
+        diagram.area = area
+        diagram.accessibilityValue = zip(labels, margins).map { "\($0.0) \($0.1) px" }.joined(separator: "，")
+    }
+}
+
+private final class YadeaDisplayAreaDiagram: UIView {
+    var area = YadeaDisplayArea() { didSet { setNeedsLayout() } }
+    private let profile: YadeaInstrumentProfile
+    private let usable = UIView()
+
+    init(profile: YadeaInstrumentProfile) {
+        self.profile = profile
+        super.init(frame: .zero)
+        backgroundColor = .black
+        layer.cornerRadius = 9
+        clipsToBounds = true
+        usable.backgroundColor = .systemGreen.withAlphaComponent(0.48)
+        addSubview(usable)
+        heightAnchor.constraint(equalTo: widthAnchor,
+            multiplier: CGFloat(profile.height) / CGFloat(profile.width)).isActive = true
+        isAccessibilityElement = true
+        accessibilityLabel = "显示区域预览"
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let x = bounds.width / CGFloat(profile.width), y = bounds.height / CGFloat(profile.height)
+        usable.frame = CGRect(x: CGFloat(area.left) * x, y: CGFloat(area.top) * y,
+                              width: CGFloat(profile.width - area.left - area.right) * x,
+                              height: CGFloat(profile.height - area.top - area.bottom) * y)
+    }
+}
+
 /// A pull-down choice with the subset of the UISegmentedControl API the app uses, so a setting can
 /// switch from segments to a menu without touching the code that reads it.
 final class ChoiceMenu: UIControl {

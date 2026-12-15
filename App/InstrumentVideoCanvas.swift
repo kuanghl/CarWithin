@@ -21,6 +21,10 @@ final class InstrumentVideoCanvas {
     }
 
     var framing = VideoFraming() { didSet { if framing != oldValue { cachedJPEG = nil } } }
+    /// Optional visible content rect in top-left coordinates (Yadea display-area calibration).
+    var viewport: CGRect? { didSet { if viewport != oldValue { discardRenderCaches() } } }
+    /// When a viewport is set, fit the source inside it instead of filling/cropping.
+    var fitInsideViewport = false { didSet { if fitInsideViewport != oldValue { cachedJPEG = nil } } }
     private var bmsImage: CGImage?
     private var bmsOverlay: CIImage?
     private var bmsConfiguration = ANTBMSCardConfiguration()
@@ -107,6 +111,47 @@ final class InstrumentVideoCanvas {
         }
         let result: (data: Data, qualityIndex: Int)? = autoreleasepool {
             guard let cgImage = renderCGImage(image, in: bounds) else { return nil }
+            for index in startIndex..<qualities.count {
+                if let data = Self.encodeJPEG(cgImage, quality: qualities[index]),
+                   !data.isEmpty, data.count <= byteLimit {
+                    return (data, index)
+                }
+            }
+            return nil
+        }
+        if let result {
+            cachedJPEG = result.data
+            cachedBounds = bounds
+            adaptiveQualityIndex = result.qualityIndex
+            if result.qualityIndex > 0, result.data.count <= (byteLimit * 72) / 100 {
+                lowByteStreak += 1
+            } else {
+                lowByteStreak = 0
+            }
+            return result.data
+        }
+        return nil
+    }
+
+    func boundedJPEG(_ image: CGImage, in bounds: CGRect, refresh: Bool,
+                     byteLimit: Int, qualities: [CGFloat], includeOverlay: Bool = false) -> Data? {
+        if !refresh, let cachedJPEG, cachedBounds == bounds, cachedJPEG.count <= byteLimit {
+            return cachedJPEG
+        }
+        guard !qualities.isEmpty else { return nil }
+        if cachedBounds != bounds {
+            adaptiveQualityIndex = 0
+            lowByteStreak = 0
+        }
+        var startIndex = min(adaptiveQualityIndex, qualities.count - 1)
+        if startIndex > 0, lowByteStreak >= 8 {
+            startIndex -= 1
+            lowByteStreak = 0
+        }
+        let result: (data: Data, qualityIndex: Int)? = autoreleasepool {
+            let source = fittedCanvas(CIImage(cgImage: image), in: bounds, includeOverlay: includeOverlay)
+            guard let cgImage = ensureCompositor().createCGImage(source, from: bounds, format: .RGBA8,
+                                                                 colorSpace: colorSpace, deferred: false) else { return nil }
             for index in startIndex..<qualities.count {
                 if let data = Self.encodeJPEG(cgImage, quality: qualities[index]),
                    !data.isEmpty, data.count <= byteLimit {
@@ -284,9 +329,24 @@ final class InstrumentVideoCanvas {
     }
 
     func fittedCanvas(_ image: CVPixelBuffer, in bounds: CGRect) -> CIImage {
-        let source = CIImage(cvPixelBuffer: image)
+        fittedCanvas(CIImage(cvPixelBuffer: image), in: bounds, includeOverlay: true)
+    }
+
+    func fittedCanvas(_ source: CIImage, in bounds: CGRect, includeOverlay: Bool) -> CIImage {
         let canvas: CIImage
-        if framing.isIdentity, source.extent == bounds {
+        if let viewport, viewport.width > 0, viewport.height > 0 {
+            let area = CGRect(x: viewport.minX, y: bounds.height - viewport.maxY,
+                              width: viewport.width, height: viewport.height)
+            let base = fitInsideViewport
+                ? min(area.width / source.extent.width, area.height / source.extent.height)
+                : max(area.width / source.extent.width, area.height / source.extent.height)
+            let scale = base * framing.scale
+            let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            let positioned = scaled.transformed(by: CGAffineTransform(
+                translationX: area.minX + (area.width - scaled.extent.width) / 2 - scaled.extent.minX,
+                y: area.minY + (area.height - scaled.extent.height) / 2 + area.height * framing.vertical - scaled.extent.minY))
+            canvas = positioned.cropped(to: area).composited(over: CIImage(color: .black)).cropped(to: bounds)
+        } else if framing.isIdentity, source.extent == bounds {
             canvas = source
         } else {
             let base = framing.fill
@@ -295,11 +355,11 @@ final class InstrumentVideoCanvas {
             let scale = base * framing.scale
             let scaled = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
             let positioned = scaled.transformed(by: CGAffineTransform(
-                translationX: (bounds.width - scaled.extent.width) / 2,
-                y: (bounds.height - scaled.extent.height) / 2 + bounds.height * framing.vertical))
+                translationX: (bounds.width - scaled.extent.width) / 2 - scaled.extent.minX,
+                y: (bounds.height - scaled.extent.height) / 2 + bounds.height * framing.vertical - scaled.extent.minY))
             canvas = positioned.composited(over: CIImage(color: .black)).cropped(to: bounds)
         }
-        guard let bmsOverlay else { return canvas }
+        guard includeOverlay, let bmsOverlay else { return canvas }
         return BMSVideoCompositor.composite(bmsOverlay, configuration: bmsConfiguration, over: canvas, in: bounds)
     }
 }

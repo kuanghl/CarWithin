@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import CoreGraphics
 import CoreImage
+import CoreText
 import CoreVideo
 import Foundation
 
@@ -24,6 +25,11 @@ final class YadeaOutput {
         let scale: Double
         let vertical: Double
         let autoReconnect: Bool
+        let profile: YadeaInstrumentProfile
+        let displayArea: YadeaDisplayArea
+        let keyMap: YadeaKeyMap
+        let onKey: ((YadeaKeyAction) -> Void)?
+        let onConnectionLost: (() -> Void)?
         let onState: (String) -> Void
         let onLog: (String) -> Void
         let onDisplay: ((YadeaDisplay) -> Void)?
@@ -49,6 +55,11 @@ final class YadeaOutput {
                scale: Double = 1,
                vertical: Double = 0,
                autoReconnect: Bool = true,
+               profile: YadeaInstrumentProfile = .fiveInch,
+               displayArea: YadeaDisplayArea? = nil,
+               keyMap: YadeaKeyMap = YadeaKeyMap(raw: [:]),
+               onKey: ((YadeaKeyAction) -> Void)? = nil,
+               onConnectionLost: (() -> Void)? = nil,
                endpointProvider: (() -> (local: String, target: String))? = nil,
                onState: @escaping (String) -> Void,
                onLog: @escaping (String) -> Void,
@@ -64,6 +75,11 @@ final class YadeaOutput {
             scale: scale,
             vertical: vertical,
             autoReconnect: autoReconnect,
+            profile: profile,
+            displayArea: displayArea ?? profile.defaultDisplayArea,
+            keyMap: keyMap,
+            onKey: onKey,
+            onConnectionLost: onConnectionLost,
             onState: onState,
             onLog: onLog,
             onDisplay: onDisplay,
@@ -80,6 +96,26 @@ final class YadeaOutput {
             decodeQueue.async { previous.close() }
         }
         launchSession(launch)
+    }
+
+    func displayDashboardFrame(_ image: CGImage?, nativeLayout: Bool = false, validUntil: Date? = nil) {
+        let current = stateLock.withLock { session }
+        current?.setDashboardFrame(image, nativeLayout: nativeLayout, validUntil: validUntil)
+    }
+
+    func setCalibrationEnabled(_ enabled: Bool) {
+        let current = stateLock.withLock { session }
+        current?.setCalibrationEnabled(enabled)
+    }
+
+    func setDisplayArea(_ area: YadeaDisplayArea) {
+        let current = stateLock.withLock { session }
+        current?.setDisplayArea(area)
+    }
+
+    func updateFraming(scalePercent: Int, verticalPercent: Int) {
+        let current = stateLock.withLock { session }
+        current?.updateFraming(scalePercent: scalePercent, verticalPercent: verticalPercent)
     }
 
     func retryNow() {
@@ -123,6 +159,11 @@ final class YadeaOutput {
             scale: launch.scale,
             vertical: launch.vertical,
             autoReconnect: launch.autoReconnect,
+            profile: launch.profile,
+            displayArea: launch.displayArea,
+            keyMap: launch.keyMap,
+            onKey: launch.onKey,
+            onConnectionLost: launch.onConnectionLost,
             onState: launch.onState,
             onLog: launch.onLog,
             onDisplay: launch.onDisplay,
@@ -151,6 +192,11 @@ final class YadeaOutput {
         let scale: Double
         let vertical: Double
         let autoReconnect: Bool
+        let profile: YadeaInstrumentProfile
+        let displayArea: YadeaDisplayArea
+        let keyMap: YadeaKeyMap
+        let onKey: ((YadeaKeyAction) -> Void)?
+        let onConnectionLost: (() -> Void)?
         let onState: (String) -> Void
         let onLog: (String) -> Void
         let onDisplay: ((YadeaDisplay) -> Void)?
@@ -173,6 +219,16 @@ final class YadeaOutput {
         private var bmsRevision: UInt64 = 0
         private var retrySignal: UInt64 = 0
         private var forceReconnectRequested = false
+        private var liveScale: Double
+        private var liveVertical: Double
+        private var displayArea: YadeaDisplayArea
+        private var dashboardFrame: CGImage?
+        private var dashboardNativeLayout = false
+        private var dashboardDeadline: Date?
+        private var dashboardRevision: UInt64 = 0
+        private var calibrationEnabled = false
+        private var calibrationFrame = 0
+        private var lastActionAt: [String: Double] = [:]
 
         // Decode-queue-only state.
         private var decoder: TailingH264Decoder?
@@ -183,8 +239,11 @@ final class YadeaOutput {
 
         // Sender-thread-only state.
         private let canvas = InstrumentVideoCanvas()
+        private let dashboardCanvas = InstrumentVideoCanvas()
         private var appliedBMSRevision: UInt64 = 0
         private var lastEncodedFrameID: UInt64 = 0
+        private var lastDashboardRevision: UInt64 = 0
+        private var lastCalibrationFrame = -1
         private var lastTransientUDPLog = -Double.infinity
         private var status = ""
 
@@ -196,6 +255,11 @@ final class YadeaOutput {
              controlPort: UInt16, videoPort: UInt16,
              fpsPreset: YadeaFPSPreset, qualityPreset: YadeaQualityPreset,
              scale: Double, vertical: Double, autoReconnect: Bool,
+             profile: YadeaInstrumentProfile,
+             displayArea: YadeaDisplayArea,
+             keyMap: YadeaKeyMap,
+             onKey: ((YadeaKeyAction) -> Void)?,
+             onConnectionLost: (() -> Void)?,
              onState: @escaping (String) -> Void,
              onLog: @escaping (String) -> Void,
              onDisplay: ((YadeaDisplay) -> Void)?,
@@ -209,6 +273,13 @@ final class YadeaOutput {
             self.scale = scale
             self.vertical = vertical
             self.autoReconnect = autoReconnect
+            self.profile = profile
+            self.keyMap = keyMap
+            self.onKey = onKey
+            self.onConnectionLost = onConnectionLost
+            self.liveScale = scale
+            self.liveVertical = vertical
+            self.displayArea = displayArea.bounded(for: profile)
             self.onState = onState
             self.onLog = onLog
             self.onDisplay = onDisplay
@@ -220,6 +291,40 @@ final class YadeaOutput {
                 bmsImage = image
                 bmsConfiguration = configuration
                 bmsRevision &+= 1
+            }
+        }
+
+        func setDashboardFrame(_ image: CGImage?, nativeLayout: Bool, validUntil: Date?) {
+            lock.withLock {
+                dashboardFrame = image
+                dashboardNativeLayout = nativeLayout
+                dashboardDeadline = image == nil ? nil : validUntil
+                dashboardRevision &+= 1
+            }
+        }
+
+        func setCalibrationEnabled(_ enabled: Bool) {
+            lock.withLock {
+                calibrationEnabled = enabled
+                calibrationFrame = 0
+                lastCalibrationFrame = -1
+            }
+        }
+
+        func setDisplayArea(_ area: YadeaDisplayArea) {
+            lock.withLock {
+                displayArea = area.bounded(for: profile)
+                lastEncodedFrameID = 0
+                lastDashboardRevision = 0
+            }
+        }
+
+        func updateFraming(scalePercent: Int, verticalPercent: Int) {
+            lock.withLock {
+                liveScale = Double(scalePercent) / 100
+                liveVertical = Double(verticalPercent) / 250
+                lastEncodedFrameID = 0
+                lastDashboardRevision = 0
             }
         }
 
@@ -247,6 +352,7 @@ final class YadeaOutput {
                 while active {
                     let endpoint = endpointProvider()
                     let connection = YadeaConnection(log: onLog)
+                    connection.onReply = { [weak self] reply in self?.handleIncoming(reply) }
                     let registered = lock.withLock { () -> Bool in
                         guard !cancelled else { return false }
                         activeConnection = connection
@@ -279,8 +385,6 @@ final class YadeaOutput {
                         }
 
                         let bounds = CGRect(x: 0, y: 0, width: display.width, height: display.height)
-                        canvas.framing = InstrumentVideoCanvas.VideoFraming(
-                            fill: true, scale: CGFloat(scale), vertical: CGFloat(vertical))
                         let qualities = qualityPreset.qualities.map { CGFloat($0) }
                         let byteTarget = min(YadeaProtocol.imageHardLimit, qualityPreset.targetBytes)
                         let effectiveFPS = max(1, fpsPreset.resolvedFPS(dashboardMaxFPS: display.fps))
@@ -314,10 +418,19 @@ final class YadeaOutput {
 
                                 let snapshot = lock.withLock {
                                     (frame: latestFrame, frameID: latestFrameID,
-                                     bms: bmsImage, bmsConfig: bmsConfiguration, bmsRev: bmsRevision)
+                                     bms: bmsImage, bmsConfig: bmsConfiguration, bmsRev: bmsRevision,
+                                     dashboard: dashboardFrame, dashboardRev: dashboardRevision,
+                                     dashboardDeadline: dashboardDeadline, nativeLayout: dashboardNativeLayout,
+                                     calibration: calibrationEnabled, calibrationFrame: calibrationFrame,
+                                     area: displayArea, liveScale: liveScale, liveVertical: liveVertical)
                                 }
-                                guard let frame = snapshot.frame else {
+                                guard snapshot.calibration || snapshot.dashboard != nil || snapshot.frame != nil else {
                                     Thread.sleep(forTimeInterval: 0.025)
+                                    return true
+                                }
+                                if !snapshot.calibration, snapshot.dashboard != nil,
+                                   !RideFramePolicy.maySend(until: snapshot.dashboardDeadline, now: Date()) {
+                                    Thread.sleep(forTimeInterval: 0.02)
                                     return true
                                 }
 
@@ -336,26 +449,83 @@ final class YadeaOutput {
                                 nextFrame = upcoming
                                 guard active else { return false }
 
+                                let boundsSize = bounds.size
+                                let fullBounds = CGRect(origin: .zero, size: boundsSize)
+                                let area = snapshot.area.viewport(profile: profile, width: display.width, height: display.height)
+                                let legacyFiveInch = display.width == 800 && (display.height == 384 || display.height == 480)
+                                let fitInside = snapshot.area != .init() || !legacyFiveInch
+                                let carPlayFraming = InstrumentVideoCanvas.VideoFraming(
+                                    fill: true, scale: CGFloat(snapshot.liveScale), vertical: CGFloat(snapshot.liveVertical))
+                                canvas.framing = carPlayFraming
+                                canvas.viewport = area == fullBounds ? nil : area
+                                canvas.fitInsideViewport = fitInside
+
                                 var bmsChanged = false
                                 if snapshot.bmsRev != appliedBMSRevision {
                                     canvas.setBMSOverlay(snapshot.bms, configuration: snapshot.bmsConfig)
                                     appliedBMSRevision = snapshot.bmsRev
                                     bmsChanged = true
                                 }
-                                let needsRefresh = snapshot.frameID != lastEncodedFrameID || bmsChanged
                                 let byteLimit = congested ? min(byteTarget, 56 * 1_024) : byteTarget
-                                guard let jpeg = canvas.boundedJPEG(frame, in: bounds, refresh: needsRefresh,
-                                                                    byteLimit: byteLimit,
-                                                                    qualities: qualities) else {
+                                var jpeg: Data?
+                                if snapshot.calibration {
+                                    dashboardCanvas.framing = .init()
+                                    dashboardCanvas.viewport = nil
+                                    dashboardCanvas.fitInsideViewport = false
+                                    let frame = snapshot.calibrationFrame
+                                    if let image = makeCalibrationImage(width: display.width, height: display.height,
+                                                                        maxFps: display.fps, frame: frame) {
+                                        jpeg = dashboardCanvas.boundedJPEG(image, in: bounds,
+                                                                           refresh: frame != lastCalibrationFrame,
+                                                                           byteLimit: byteLimit, qualities: qualities,
+                                                                           includeOverlay: false)
+                                    }
+                                    lastCalibrationFrame = frame
+                                } else if let dashboard = snapshot.dashboard {
+                                    dashboardCanvas.framing = .init(fill: true, scale: 1, vertical: 0)
+                                    dashboardCanvas.viewport = area == fullBounds ? nil : area
+                                    dashboardCanvas.fitInsideViewport = fitInside
+                                    let needsRefresh = snapshot.dashboardRev != lastDashboardRevision
+                                    if snapshot.nativeLayout, dashboard.width == display.width,
+                                       dashboard.height != display.height,
+                                       legacyFiveInch, dashboard.height == 480 {
+                                        let offset = (480 - display.height) / 2
+                                        let crop = CGRect(x: 0, y: offset, width: display.width, height: display.height)
+                                        if let cropped = dashboard.cropping(to: crop) {
+                                            jpeg = dashboardCanvas.boundedJPEG(cropped, in: bounds, refresh: needsRefresh,
+                                                                               byteLimit: byteLimit, qualities: qualities,
+                                                                               includeOverlay: false)
+                                        }
+                                    } else if snapshot.nativeLayout, dashboard.width == display.width,
+                                              dashboard.height == display.height {
+                                        jpeg = dashboardCanvas.boundedJPEG(dashboard, in: bounds, refresh: needsRefresh,
+                                                                           byteLimit: byteLimit, qualities: qualities,
+                                                                           includeOverlay: false)
+                                    } else {
+                                        jpeg = dashboardCanvas.boundedJPEG(dashboard, in: bounds, refresh: needsRefresh,
+                                                                           byteLimit: byteLimit, qualities: qualities,
+                                                                           includeOverlay: false)
+                                    }
+                                    lastDashboardRevision = snapshot.dashboardRev
+                                    lastEncodedFrameID = snapshot.frameID
+                                } else if let frame = snapshot.frame {
+                                    let needsRefresh = snapshot.frameID != lastEncodedFrameID || bmsChanged
+                                    jpeg = canvas.boundedJPEG(frame, in: bounds, refresh: needsRefresh,
+                                                              byteLimit: byteLimit, qualities: qualities)
+                                    lastEncodedFrameID = snapshot.frameID
+                                }
+                                guard let jpeg else {
                                     droppedFrames += 1
                                     return true
                                 }
-                                lastEncodedFrameID = snapshot.frameID
 
                                 do {
                                     try connection.sendJPEG(jpeg,
                                                             pacingBatch: qualityPreset.pacingBatch,
                                                             pacingDelayMicros: qualityPreset.pacingDelayMicros)
+                                    if snapshot.calibration {
+                                        lock.withLock { calibrationFrame = (calibrationFrame + 1) % 1_000_000 }
+                                    }
                                     sentFrames += 1
                                     totalBytes += jpeg.count
                                     maxBytes = max(maxBytes, jpeg.count)
@@ -448,8 +618,14 @@ final class YadeaOutput {
                     }
                 }
 
-                lock.withLock { hasEnded = true }
+                let wasCancelled = lock.withLock { () -> Bool in hasEnded = true; return cancelled }
                 decodeQueue.async { [self] in close() }
+                if !wasCancelled {
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.active else { return }
+                        self.onConnectionLost?()
+                    }
+                }
             }
         }
 
@@ -561,6 +737,123 @@ final class YadeaOutput {
                     requestKeyframe()
                 }
             }
+        }
+
+        private var seenTokens: Set<String> = []
+        private static let handlebarEnabled = true
+
+        private func handleIncoming(_ reply: YadeaProtocol.Reply) {
+            let type = reply.command
+            let payload = [UInt8](reply.payload)
+            switch type {
+            case YadeaProtocol.startResponse:
+                return
+            case YadeaProtocol.endResponse, 0x25, 0x26:
+                if fireKey(type: type, payload: payload) { return }
+                let token = YadeaKeyMap.token(type: type, payload: payload, limit: 12)
+                if seenTokens.insert(token).inserted { onLog(CWL("仪表上报 {1}（结束／状态／帧率应答）", [token])) }
+            default:
+                if fireKey(type: type, payload: payload) { return }
+                let token = YadeaKeyMap.token(type: type, payload: payload, limit: 12)
+                if seenTokens.insert(token).inserted { onLog(CWL("仪表上行 {1}", [token])) }
+            }
+        }
+
+        @discardableResult
+        private func fireKey(type: UInt8, payload: [UInt8]) -> Bool {
+            guard Self.handlebarEnabled, let action = keyMap.match(type: type, payload: payload) else { return false }
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastActionAt[action.rawValue, default: -1] < 0.15 { return true }
+            lastActionAt[action.rawValue] = now
+            onLog(CWL("仪表按键 {1} → {2}", [YadeaKeyMap.token(type: type, payload: payload, limit: 12), action.title]))
+            onKey?(action)
+            return true
+        }
+
+        private func makeCalibrationImage(width: Int, height: Int, maxFps: Int, frame: Int) -> CGImage? {
+            guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+            let w = CGFloat(width), h = CGFloat(height)
+            func color(_ rgb: UInt32) -> CGColor {
+                CGColor(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                        blue: CGFloat(rgb & 255) / 255, alpha: 1)
+            }
+            let background = color(0x0a0d12), grid = color(0x141b26), border = color(0x253246)
+            let cyan = color(0x38bdf8), white = color(0xf8fafc), muted = color(0x94a3b8), green = color(0x10b981)
+            func fill(_ rect: CGRect, _ tint: CGColor) { context.setFillColor(tint); context.fill(rect) }
+            func line(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ tint: CGColor, weight: CGFloat = 1) {
+                context.setLineWidth(weight); context.setStrokeColor(tint)
+                context.move(to: CGPoint(x: x0, y: y0)); context.addLine(to: CGPoint(x: x1, y: y1)); context.strokePath()
+            }
+            func text(_ value: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ tint: CGColor,
+                      alignment: CGFloat = 0, font: String = "Menlo-Bold") {
+                let label = NSAttributedString(string: value, attributes: [
+                    NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, size, nil),
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): tint
+                ])
+                let textLine = CTLineCreateWithAttributedString(label as CFAttributedString)
+                let textWidth = CGFloat(CTLineGetTypographicBounds(textLine, nil, nil, nil))
+                context.saveGState()
+                context.translateBy(x: x - textWidth * alignment, y: y)
+                context.scaleBy(x: 1, y: -1)
+                context.textMatrix = .identity
+                context.textPosition = .zero
+                CTLineDraw(textLine, context)
+                context.restoreGState()
+            }
+            context.translateBy(x: 0, y: h)
+            context.scaleBy(x: 1, y: -1)
+            let bounds = CGRect(x: 0, y: 0, width: w, height: h)
+            fill(bounds, background)
+            for x in stride(from: 32, to: width, by: 32) {
+                let px = CGFloat(x); line(px, 16, px, h - 16, grid)
+            }
+            for y in stride(from: 32, to: height, by: 32) {
+                let py = CGFloat(y); line(16, py, w - 16, py, grid)
+            }
+            line(14, 14, w - 14, 14, border); line(14, 14, 14, h - 14, border)
+            line(w - 14, 14, w - 14, h - 14, border); line(14, h - 14, w - 14, h - 14, border)
+            for (x, dx) in [(CGFloat(14), CGFloat(1)), (w - 14, -1)] {
+                for (y, dy) in [(CGFloat(14), CGFloat(1)), (h - 14, -1)] {
+                    line(x, y, x + dx * 16, y, cyan, weight: 2)
+                    line(x, y, x, y + dy * 16, cyan, weight: 2)
+                }
+            }
+            line(w / 2, 10, w / 2, 22, cyan); line(10, h / 2, 22, h / 2, cyan)
+            line(w - 22, h / 2, w - 10, h / 2, cyan)
+            let fit = min(w / 800, h / 384)
+            let ox = w / 2 - 400 * fit, oy = h / 2 - 192 * fit
+            context.saveGState()
+            context.translateBy(x: ox, y: oy)
+            context.scaleBy(x: fit, y: fit)
+            text("CarWithin", 28, 51, 26, white, font: "Helvetica-Bold")
+            text("DISPLAY CALIBRATION", 210, 49, 11, muted)
+            text("\(width)×\(height) · \(maxFps) FPS · JPEG", 772, 49, 12, cyan, alignment: 1)
+            let swatches: [UInt32] = [0xf8fafc, 0xf59e0b, 0x06b6d4, 0x10b981, 0xef4444, 0x3b82f6]
+            for (index, swatch) in swatches.enumerated() {
+                fill(CGRect(x: 44 + 42 * CGFloat(index), y: 110, width: 36, height: 52), color(swatch))
+            }
+            let step: CGFloat = 244 / 12
+            for index in 0..<12 {
+                fill(CGRect(x: 44 + CGFloat(index) * step, y: 212, width: step, height: 34),
+                     CGColor(gray: CGFloat(index) / 11, alpha: 1))
+            }
+            let radii: [CGFloat] = [74, 52, 26]
+            for radius in radii {
+                context.setStrokeColor(radius == 52 ? cyan : border); context.setLineWidth(1)
+                context.strokeEllipse(in: CGRect(x: 400 - radius, y: 176 - radius, width: radius * 2, height: radius * 2))
+            }
+            let phase = CGFloat(frame % 40) * .pi / 20 - .pi / 2
+            context.setFillColor(cyan)
+            context.fillEllipse(in: CGRect(x: 400 + cos(phase) * 63 - 4, y: 176 + sin(phase) * 63 - 4, width: 8, height: 8))
+            text("1:1 RATIO", 400, 218, 10, muted, alignment: 0.5)
+            text("FRAME SEQ", 45, 311, 11, muted)
+            text(String(format: "%06d", frame), 28, 349, 30, white)
+            context.setFillColor(frame % 10 < 5 ? green : border)
+            context.fillEllipse(in: CGRect(x: 30, y: 303, width: 8, height: 8))
+            context.restoreGState()
+            return context.makeImage()
         }
 
         private func report(_ message: String) {

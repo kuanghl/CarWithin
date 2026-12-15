@@ -96,8 +96,15 @@ final class NativeReceiver {
     private let tailingSeven = TailingSevenOutput()
     var onTailingState: ((String) -> Void)?
     private let yadea = YadeaOutput()
+    private var yadeaDashboardActive = false
     var onYadeaState: ((String) -> Void)?
     var onYadeaDisplay: ((YadeaDisplay) -> Void)?
+    var onYadeaConnectionLost: (() -> Void)?
+    /// 主线程回调：骑行表盘显示中按下车把按键。
+    var onYadeaDashboardExit: (() -> Void)?
+    var onYadeaDashboardToggleTheme: (() -> Void)?
+    var onYadeaDashboardCycleStyle: ((Int) -> Void)?
+    var onYadeaDashboardToggleSwitcher: (() -> Void)?
     private let zxmoto = ZxMotoOutput()
     var onZxMotoState: ((String) -> Void)?
     private lazy var carLinkDirect = CarLinkDirect(queue: queue)
@@ -416,6 +423,13 @@ final class NativeReceiver {
                     scale: configuration.yadeaScalePercent / 100,
                     vertical: configuration.yadeaVerticalPercent / 100,
                     autoReconnect: configuration.yadeaAutoReconnect,
+                    profile: configuration.yadeaInstrumentProfile,
+                    displayArea: configuration.yadeaDisplayArea,
+                    keyMap: YadeaKeyMap(raw: configuration.yadeaKeyMap),
+                    onKey: { [weak self] in self?.handleYadeaKey($0) },
+                    onConnectionLost: { [weak self] in
+                        DispatchQueue.main.async { [weak self] in self?.onYadeaConnectionLost?() }
+                    },
                     endpointProvider: endpointProvider,
                     onState: { [weak self] in self?.onYadeaState?($0) },
                     onLog: { [weak self] in self?.log($0) },
@@ -727,6 +741,114 @@ final class NativeReceiver {
             self.sendLegacyKeyFrameRequest()
         }
     }
+    func displayYadeaDashboard(_ image: CGImage?, nativeLayout: Bool = false, validUntil: Date? = nil) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.yadeaDashboardActive = image != nil
+            self.yadea.displayDashboardFrame(image, nativeLayout: nativeLayout, validUntil: validUntil)
+        }
+    }
+
+    func setYadeaCalibrationEnabled(_ enabled: Bool) {
+        queue.async { [weak self] in self?.yadea.setCalibrationEnabled(enabled) }
+    }
+
+    func setYadeaDisplayArea(_ area: YadeaDisplayArea) {
+        queue.async { [weak self] in self?.yadea.setDisplayArea(area) }
+    }
+
+    func updateYadeaFraming(scalePercent: Int, verticalPercent: Int) {
+        queue.async { [weak self] in self?.yadea.updateFraming(scalePercent: scalePercent, verticalPercent: verticalPercent) }
+    }
+
+    /// 仅投送雅迪骑行表盘，不启动本机 CarPlay 会话。
+    func startYadeaDashboardOnly(localAddress: String, targetAddress: String,
+                                 keyMap: YadeaKeyMap, profile: YadeaInstrumentProfile,
+                                 displayArea: YadeaDisplayArea, scalePercent: Int, verticalPercent: Int) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.stopOnQueue()
+            let trimmed = targetAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+            let endpointProvider: () -> (local: String, target: String) = {
+                let all = ReceiverConfiguration.localIPv4Addresses()
+                if !trimmed.isEmpty {
+                    let targetGateway = PxcConnection.gateway(for: trimmed)
+                    let local = all.first(where: { PxcConnection.gateway(for: $0) == targetGateway })
+                        ?? ReceiverConfiguration.wifiIPv4Address()
+                        ?? localAddress
+                    return (local, trimmed)
+                }
+                let local = ReceiverConfiguration.wifiIPv4Address() ?? localAddress
+                let target = PxcConnection.gateway(for: local) ?? YadeaProtocol.defaultAddress
+                return (local, target)
+            }
+            let initial = endpointProvider()
+            self.yadea.start(localAddress: initial.local, targetAddress: initial.target,
+                scale: Double(scalePercent) / 100, vertical: Double(verticalPercent) / 100 * 0.4,
+                profile: profile, displayArea: displayArea,
+                keyMap: keyMap,
+                onKey: { [weak self] in self?.handleYadeaKey($0) },
+                onConnectionLost: { [weak self] in
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaConnectionLost?() }
+                },
+                endpointProvider: endpointProvider,
+                onState: { [weak self] in self?.onYadeaState?($0) },
+                onLog: { [weak self] in self?.log($0) },
+                onDisplay: { [weak self] in self?.onYadeaDisplay?($0) },
+                requestKeyframe: { [weak self] in self?.requestKeyFrame(reason: CWL("雅迪表盘恢复")) })
+        }
+    }
+
+    /// 雅迪仪表按键 → CarPlay 动作。回调来自投屏线程，统一切到接收队列执行。
+    private func handleYadeaKey(_ action: YadeaKeyAction) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            if self.yadeaDashboardActive {
+                switch action {
+                case .back, .home:
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaDashboardExit?() }
+                case .left:
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaDashboardCycleStyle?(-1) }
+                case .right:
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaDashboardCycleStyle?(1) }
+                case .up, .down:
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaDashboardToggleTheme?() }
+                case .select:
+                    DispatchQueue.main.async { [weak self] in self?.onYadeaDashboardToggleSwitcher?() }
+                }
+                return
+            }
+            switch action {
+            case .up: self.pressOnQueue(.knobPrevious)
+            case .down: self.pressOnQueue(.knobNext)
+            case .left: self.slidePage(-1)
+            case .right: self.slidePage(1)
+            case .select: self.pressOnQueue(.select)
+            case .back: self.pressOnQueue(.back)
+            case .home: self.pressOnQueue(.home)
+            }
+        }
+    }
+
+    private func slidePage(_ direction: Int) {
+        let source = "yadea-keys"
+        let steps = 8
+        let interval = 0.022
+        let fromX = direction > 0 ? 0.84 : 0.16
+        let toX = direction > 0 ? 0.16 : 0.84
+        touches(source: source, [TouchPoint(id: 0, x: fromX, y: 0.5)])
+        for step in 1...steps {
+            queue.asyncAfter(deadline: .now() + interval * Double(step)) { [weak self] in
+                guard let self else { return }
+                let t = Double(step) / Double(steps)
+                self.touches(source: source, [TouchPoint(id: 0, x: fromX + (toX - fromX) * t, y: 0.5)])
+            }
+        }
+        queue.asyncAfter(deadline: .now() + interval * Double(steps + 1)) { [weak self] in
+            self?.touches(source: source, [])
+        }
+    }
+
     private func keyframeArrived() {
         guard let since = keyframeWantedSince else { return }
         keyframeWantedSince = nil

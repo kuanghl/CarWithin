@@ -18,6 +18,8 @@ final class YadeaConnection: @unchecked Sendable {
     private var peer = ""
     private var videoPeer = ""
     private let log: (String) -> Void
+    /// Called for every parsed inbound control frame (including key/status frames).
+    var onReply: ((YadeaProtocol.Reply) -> Void)?
 
     private static let heartbeatInterval: TimeInterval = 1.0
 
@@ -238,6 +240,7 @@ final class YadeaConnection: @unchecked Sendable {
 
     private func pollReply(tolerateNegative: Bool = false) throws -> YadeaProtocol.Reply? {
         guard let reply = reader.poll() else { return nil }
+        onReply?(reply)
         if reply.command == YadeaProtocol.negativeResponse {
             let code = reply.payload.first.map { String(format: "0x%02X", $0) } ?? "unknown"
             if tolerateNegative {

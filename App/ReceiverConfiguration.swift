@@ -64,6 +64,9 @@ struct ReceiverConfiguration {
     var yadeaScalePercent: Double = 100
     var yadeaVerticalPercent: Double = 0
     var yadeaAutoReconnect = true
+    var yadeaInstrumentProfile: YadeaInstrumentProfile = .fiveInch
+    var yadeaDisplayArea = YadeaDisplayArea()
+    var yadeaKeyMap: [String: String] = [:]
     var zxmotoAddress: String?
     var zxmotoPort: UInt16 = 11111
     var tailingPhoneInfo: TailingPhoneInfo?

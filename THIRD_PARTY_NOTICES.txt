@@ -183,3 +183,23 @@ CLIENT_INFO fields) were cross-checked against zanderp/open-cfmoto
 (https://github.com/zanderp/open-cfmoto, AGPL-3.0-or-later). Implemented
 independently on CarWithin's existing PxcConnection / CfmotoOutput (iOS) and
 TailingConnection (Android) stacks; subject to real-vehicle verification.
+
+YadaFlow iOS ride dashboard, AMap navigation, instrument profiles and key mapping
+------------------------------------------------------------------------------
+Ride dashboard themes (M Power, AeroNav/领航, Track/F1), AMap Web Service ride
+navigation, MapKit snapshot helpers, CoreMotion ride sensors, community theme
+presets and Yadea key mapping are adapted from BanananaKK/YadaFlow iOS 1.0.3
+source snapshot (AGPL-3.0-only):
+https://github.com/BanananaKK/YadaFlow
+CarWithin-specific integration keeps the existing Yadea transport, telemetry,
+wallpaper and ReplayKit paths. The Yadea wire framing follows YuRong's protocol
+reverse engineering as noted in the adapted files, alongside HyperCar.
+The YadaFlow source snapshot is distributed under AGPL-3.0-only, compatible
+with this repository's AGPL-3.0-only distribution.
+
+Bundled dashboard fonts
+-----------------------
+Orbitron, Saira, Chakra Petch, Michroma and ZCOOL QingKe HuangYou are licensed
+under the SIL Open Font License 1.1; license texts are bundled in the app and
+in App/*-OFL.txt. AaFengKuangYuanShiRen.ttf is bundled as published by the
+YadaFlow source snapshot; its upstream license has not yet been verified.

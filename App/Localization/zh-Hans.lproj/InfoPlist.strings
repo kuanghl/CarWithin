@@ -1,7 +1,10 @@
 "NSBluetoothAlwaysUsageDescription" = "CarWithin 使用蓝牙连接 CarPlay 设备、配对所选九号车辆并开启仪表导航，以及读取已选 ANT BMS 的电池状态。";
 "NSLocalNetworkUsageDescription" = "CarWithin 需要访问本地网络，以接收 CarPlay 音视频，并在你选择时把画面或声音发送给局域网接收设备。";
-"NSLocationWhenInUseUsageDescription" = "CarWithin 仅使用定位权限读取当前 Wi-Fi 名称，不会收集位置坐标。";
+"NSLocationWhenInUseUsageDescription" = "定位用于读取 Wi-Fi 名称、计算车速和里程、搜索附近地点及规划路线。开启骑行表盘后，锁屏或切到后台时仍会更新骑行数据和导航；退出表盘即停止骑行定位。";
 "NSMicrophoneUsageDescription" = "CarWithin 需要使用麦克风，将 Siri 和通话语音传回 iPhone。";
 
 
 "NSPhotoLibraryAddUsageDescription" = "仅在你选择保存收款码时，将图片添加到相册，不读取相册内容。";
+
+"NSAppleMusicUsageDescription" = "CarWithin 仅在你启用骑行表盘音乐小组件时读取当前播放的曲目名称、封面与进度，不会修改你的媒体资料库。";
+"NSMotionUsageDescription" = "领航与 F1 表盘使用手机运动传感器辅助 GPS 测速并显示加速度。";
