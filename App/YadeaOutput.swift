@@ -227,6 +227,7 @@ final class YadeaOutput {
         private var dashboardRevision: UInt64 = 0
         private var calibrationEnabled = false
         private var calibrationFrame = 0
+        private var cacheResetToken: UInt64 = 0
         private var lastActionAt: [String: Double] = [:]
 
         // Decode-queue-only state.
@@ -243,6 +244,7 @@ final class YadeaOutput {
         private var lastEncodedFrameID: UInt64 = 0
         private var lastDashboardRevision: UInt64 = 0
         private var lastCalibrationFrame = -1
+        private var appliedCacheResetToken: UInt64 = 0
         private var lastTransientUDPLog = -Double.infinity
         private var status = ""
 
@@ -306,15 +308,14 @@ final class YadeaOutput {
             lock.withLock {
                 calibrationEnabled = enabled
                 calibrationFrame = 0
-                lastCalibrationFrame = -1
+                cacheResetToken &+= 1
             }
         }
 
         func setDisplayArea(_ area: YadeaDisplayArea) {
             lock.withLock {
                 displayArea = area.bounded(for: profile)
-                lastEncodedFrameID = 0
-                lastDashboardRevision = 0
+                cacheResetToken &+= 1
             }
         }
 
@@ -322,8 +323,7 @@ final class YadeaOutput {
             lock.withLock {
                 liveScale = Double(scalePercent) / 100
                 liveVertical = Double(verticalPercent) / 250
-                lastEncodedFrameID = 0
-                lastDashboardRevision = 0
+                cacheResetToken &+= 1
             }
         }
 
@@ -421,16 +421,27 @@ final class YadeaOutput {
                                      dashboard: dashboardFrame, dashboardRev: dashboardRevision,
                                      dashboardDeadline: dashboardDeadline, nativeLayout: dashboardNativeLayout,
                                      calibration: calibrationEnabled, calibrationFrame: calibrationFrame,
-                                     area: displayArea, liveScale: liveScale, liveVertical: liveVertical)
+                                     area: displayArea, liveScale: liveScale, liveVertical: liveVertical,
+                                     resetToken: cacheResetToken)
                                 }
                                 guard snapshot.calibration || snapshot.dashboard != nil || snapshot.frame != nil else {
                                     Thread.sleep(forTimeInterval: 0.025)
                                     return true
                                 }
                                 if !snapshot.calibration, snapshot.dashboard != nil,
-                                   !RideFramePolicy.maySend(until: snapshot.dashboardDeadline, now: Date()) {
+                                   let deadline = snapshot.dashboardDeadline,
+                                   !RideFramePolicy.maySend(until: deadline, now: Date()) {
                                     Thread.sleep(forTimeInterval: 0.02)
                                     return true
+                                }
+
+                                if snapshot.resetToken != appliedCacheResetToken {
+                                    appliedCacheResetToken = snapshot.resetToken
+                                    lastEncodedFrameID = 0
+                                    lastDashboardRevision = 0
+                                    lastCalibrationFrame = -1
+                                    canvas.discardRenderCaches()
+                                    dashboardCanvas.discardRenderCaches()
                                 }
 
                                 let congested = now < congestionUntil
@@ -485,21 +496,28 @@ final class YadeaOutput {
                                     dashboardCanvas.viewport = area == fullBounds ? nil : area
                                     dashboardCanvas.fitInsideViewport = fitInside
                                     let needsRefresh = snapshot.dashboardRev != lastDashboardRevision
-                                    if snapshot.nativeLayout, dashboard.width == display.width,
-                                       dashboard.height != display.height,
-                                       legacyFiveInch, dashboard.height == 480 {
-                                        let offset = (480 - display.height) / 2
-                                        let crop = CGRect(x: 0, y: offset, width: display.width, height: display.height)
-                                        if let cropped = dashboard.cropping(to: crop) {
-                                            jpeg = dashboardCanvas.boundedJPEG(cropped, in: bounds, refresh: needsRefresh,
+                                    let native = snapshot.nativeLayout && dashboard.width == display.width &&
+                                        (dashboard.height == display.height ||
+                                         (legacyFiveInch && dashboard.height == 480))
+                                    if native {
+                                        // NavFirst already applied negotiated margins; center-crop/encode
+                                        // directly without applying the display-area viewport a second time.
+                                        dashboardCanvas.viewport = nil
+                                        dashboardCanvas.fitInsideViewport = false
+                                        dashboardCanvas.framing = .init()
+                                        if dashboard.height != display.height, legacyFiveInch, dashboard.height == 480 {
+                                            let offset = (480 - display.height) / 2
+                                            let crop = CGRect(x: 0, y: offset, width: display.width, height: display.height)
+                                            if let cropped = dashboard.cropping(to: crop) {
+                                                jpeg = dashboardCanvas.boundedJPEG(cropped, in: bounds, refresh: needsRefresh,
+                                                                                   byteLimit: byteLimit, qualities: qualities,
+                                                                                   includeOverlay: false)
+                                            }
+                                        } else {
+                                            jpeg = dashboardCanvas.boundedJPEG(dashboard, in: bounds, refresh: needsRefresh,
                                                                                byteLimit: byteLimit, qualities: qualities,
                                                                                includeOverlay: false)
                                         }
-                                    } else if snapshot.nativeLayout, dashboard.width == display.width,
-                                              dashboard.height == display.height {
-                                        jpeg = dashboardCanvas.boundedJPEG(dashboard, in: bounds, refresh: needsRefresh,
-                                                                           byteLimit: byteLimit, qualities: qualities,
-                                                                           includeOverlay: false)
                                     } else {
                                         jpeg = dashboardCanvas.boundedJPEG(dashboard, in: bounds, refresh: needsRefresh,
                                                                            byteLimit: byteLimit, qualities: qualities,

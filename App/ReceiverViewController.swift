@@ -6030,6 +6030,13 @@ extension ReceiverViewController {
     }
 
     var communityUsesDarkAppearance: Bool { traitCollection.userInterfaceStyle == .dark }
+    private var yadeaDashboardIsDark: Bool {
+        switch DashboardThemeMode(rawValue: yadeaDashboardThemeControl.selectedSegmentIndex) ?? .auto {
+        case .dark: return true
+        case .light: return false
+        case .auto: return traitCollection.userInterfaceStyle == .dark
+        }
+    }
     var communitySizeIndex: Int {
         YadeaInstrumentProfile.settingsOrder.firstIndex(of: selectedYadeaProfile) ?? 1
     }
@@ -6084,6 +6091,10 @@ extension ReceiverViewController {
     }
 
     private func startStandaloneRideDashboard() {
+        guard modeControl.selectedSegmentIndex == 1 else {
+            alert(CWL("连接异常"), CWL("请切换到「本机 CarPlay」模式后再启动骑行表盘。"))
+            return
+        }
         guard rideDashboard == nil, presentedViewController == nil, outputMode == .yadea,
               !running, !waitingForNetwork else { return }
         let target = (yadeaAddressField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -6364,6 +6375,24 @@ extension ReceiverViewController {
                 .control(CWL("表盘主题"), icon: ("rectangle.on.rectangle", .systemIndigo), yadeaDashboardStyleControl),
                 .control(CWL("表盘配色"), icon: ("circle.lefthalf.filled", .systemBlue), yadeaDashboardThemeControl),
                 .action(CWL("社区主题与预览"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in self.showCommunityThemes() },
+                .page(CWL("表盘预览与开机动画"), icon: ("play.rectangle.on.rectangle", .systemIndigo), detail: { [unowned self] in
+                    "M Power / 领航 / F1 · \(self.selectedYadeaProfile.title)"
+                }) { [unowned self] in
+                    YadeaDashboardPreviewController(
+                        style: DashboardStyle.fromSegmentIndex(self.yadeaDashboardStyleControl.selectedSegmentIndex),
+                        profile: self.selectedYadeaProfile,
+                        initialDark: self.yadeaDashboardIsDark)
+                },
+                .page(CWL("开机动画播放"), icon: ("play.circle.fill", .systemPurple), detail: { [unowned self] in
+                    let style = DashboardStyle.fromSegmentIndex(self.yadeaDashboardStyleControl.selectedSegmentIndex)
+                    return style == .track || style == .navFirst ? style.shortTitle : CWL("需切换领航 / F1")
+                }) { [unowned self] in
+                    YadeaDashboardPreviewController(
+                        style: DashboardStyle.fromSegmentIndex(self.yadeaDashboardStyleControl.selectedSegmentIndex),
+                        profile: self.selectedYadeaProfile,
+                        initialDark: self.yadeaDashboardIsDark,
+                        autoPlay: true)
+                },
                 .page(CWL("表盘组件与布局"), icon: ("square.grid.2x2", .systemTeal)) { [unowned self] in
                     self.yadeaDashboardSettingsPage()
                 }
